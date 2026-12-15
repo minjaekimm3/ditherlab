@@ -229,7 +229,7 @@ details:not([open]){padding-bottom:14px}
     <button data-v="lines">라인</button><button data-v="ascii">ASCII</button><button data-v="grain">그레인</button>
    </div>
    <div id="gCanvas"></div>
-   <div class="placeRow"><button id="placeBtn" title="이미지 배치 (V) · 끌어서 옮기고 모서리를 끌어 크기 조절">배치</button><button id="pFit" title="이미지 전체가 캔버스 안에 보이게">맞춤</button><button id="pFill" title="캔버스를 이미지로 꽉 채우기">채우기</button><button id="pCenter" title="가운데 정렬">가운데</button></div>
+   <div class="placeRow"><button id="placeBtn" title="이미지 배치 (V 또는 사진 더블클릭) · 끌어서 옮기고 모서리를 끌어 크기 조절">배치</button><button id="pFit" title="이미지 전체가 캔버스 안에 보이게">맞춤</button><button id="pFill" title="캔버스를 이미지로 꽉 채우기">채우기</button><button id="pCenter" title="가운데 정렬">가운데</button></div>
    <div class="sizeInfo" id="placeInfo"></div>
   </section>
 
@@ -970,8 +970,11 @@ function placeUI(){$('placeBtn').classList.toggle('on',placeOn);const r=placeFr(
  plEl.hidden=!placeOn||!src;if(plEl.hidden)return;const W=OW()*zs,H=OH()*zs;
  plEl.style.left=(tx+r.fx*W)+'px';plEl.style.top=(ty+r.fy*H)+'px';plEl.style.width=(r.fw*W)+'px';plEl.style.height=(r.fh*H)+'px';
  const[ow,oh]=outWH();$('placeTag').textContent=`${Math.round(r.fw*ow)}×${Math.round(r.fh*oh)}px · ${Math.round(S.is*100)}%`}
-function setPlace(v){placeOn=v;placeUI();if(v)note('이미지를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. Esc나 V로 끝내기')}
+function setPlace(v){placeOn=v;placeUI();if(v)note('이미지를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. 더블클릭·Esc·V로 끝내기')}
 $('placeBtn').onclick=()=>setPlace(!placeOn);
+vp.addEventListener('dblclick',e=>{if(!src||e.target.id=='splitline')return;e.preventDefault();
+ if(!placeOn){const r=placeFr(S,canvA()),vr=vp.getBoundingClientRect(),W=OW()*zs,H=OH()*zs,x=(e.clientX-vr.left-tx)/W,y=(e.clientY-vr.top-ty)/H;if(x>=r.fx&&x<=r.fx+r.fw&&y>=r.fy&&y<=r.fy+r.fh||x>=0&&x<=1&&y>=0&&y<=1)setPlace(true)}
+ else setPlace(false)});
 let ghostSrc=null,ghostId=-1;
 function ghostDraw(){const g=$('ghost'),x=g.getContext('2d'),r=placeFr(S,canvA());x.fillStyle=S.paper;x.fillRect(0,0,g.width,g.height);
  x.imageSmoothingEnabled=true;x.drawImage(ghostSrc,r.fx*g.width,r.fy*g.height,r.fw*g.width,r.fh*g.height)}
