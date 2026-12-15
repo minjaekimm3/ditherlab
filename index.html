@@ -52,6 +52,7 @@ button:disabled{opacity:.35;cursor:default;transform:none}
 .view.px canvas{image-rendering:pixelated}
 .view.alpha{background:repeating-conic-gradient(light-dark(#d9d9de,#3a3a3e) 0 25%,light-dark(#fff,#2a2a2d) 0 50%) 0 0/16px 16px}
 #orig{visibility:hidden}
+#ghost[hidden]{display:none}
 .splitline{position:absolute;top:0;bottom:0;width:2px;background:var(--blue);display:none;cursor:ew-resize;touch-action:none}
 .splitline::after{content:"원본 | 효과";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--blue);color:#fff;font-size:12px;font-weight:600;padding:5px 10px;border-radius:20px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .bar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:2;pointer-events:none}
@@ -204,7 +205,7 @@ details:not([open]){padding-bottom:14px}
 
  <main class="stage" id="stage">
   <div class="viewport" id="vp">
-   <div class="view" id="view"><canvas id="out" width="10" height="10"></canvas><canvas id="orig" width="10" height="10"></canvas></div>
+   <div class="view" id="view"><canvas id="out" width="10" height="10"></canvas><canvas id="orig" width="10" height="10"></canvas><canvas id="ghost" width="10" height="10" hidden></canvas></div>
    <div class="splitline" id="splitline" title="끌어서 비교 위치 조절"></div>
    <div class="place" id="place" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span id="placeTag"></span></div>
   </div>
@@ -1060,21 +1061,30 @@ function placeUI(){$('placeBtn').classList.toggle('on',placeOn);const r=placeFr(
  const[ow,oh]=outWH();$('placeTag').textContent=`${Math.round(r.fw*ow)}×${Math.round(r.fh*oh)}px · ${Math.round(S.is*100)}%`}
 function setPlace(v){placeOn=v;placeUI();if(v)note('이미지를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. Esc나 V로 끝내기')}
 $('placeBtn').onclick=()=>setPlace(!placeOn);
-function placeSet(is,ix,iy,done){S.is=Math.max(.02,Math.min(50,is));S.ix=ix;S.iy=iy;lastInput=performance.now();dirty();placeUI();if(done){sync();commit();thumbsSoon()}}
+let ghostSrc=null,ghostId=-1;
+function ghostDraw(){const g=$('ghost'),x=g.getContext('2d'),r=placeFr(S,canvA());x.fillStyle=S.paper;x.fillRect(0,0,g.width,g.height);
+ x.imageSmoothingEnabled=true;x.drawImage(ghostSrc,r.fx*g.width,r.fy*g.height,r.fw*g.width,r.fh*g.height)}
+function ghostStart(){if(isVideo)return false;const g=$('ghost'),m=1400/Math.max(OW(),OH());g.width=Math.max(2,Math.round(OW()*Math.min(1,m)));g.height=Math.max(2,Math.round(OH()*Math.min(1,m)));
+ if(ghostId!==srcId||!ghostSrc){const k=Math.min(1,1600/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));c.getContext('2d').drawImage(src,0,0,c.width,c.height);ghostSrc=c;ghostId=srcId}
+ g.hidden=false;ghostDraw();return true}
+function ghostEnd(){$('ghost').hidden=true}
+function placeSet(is,ix,iy,done,live){S.is=Math.max(.02,Math.min(50,is));S.ix=ix;S.iy=iy;placeUI();
+ if(live&&!$('ghost').hidden){ghostDraw();return}
+ lastInput=performance.now();dirty();if(done){sync();commit();thumbsSoon()}}
 $('pFit').onclick=()=>placeSet(1,0,0,true);
 $('pFill').onclick=()=>{const r=placeFr({is:1,ix:0,iy:0},canvA());placeSet(1/Math.min(r.fw,r.fh),0,0,true)};
 $('pCenter').onclick=()=>placeSet(S.is,0,0,true);
 plEl.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();plEl.setPointerCapture(e.pointerId);const h=e.target.dataset&&e.target.dataset.h,r=placeFr(S,canvA()),W=OW()*zs,H=OH()*zs,vr=vp.getBoundingClientRect();
  const box={l:vr.left+tx+r.fx*W,t:vr.top+ty+r.fy*H,w:r.fw*W,h:r.fh*H};
- pdrag={h,x:e.clientX,y:e.clientY,is:S.is,ix:S.ix,iy:S.iy,r,W,H,box}});
+ pdrag={h,x:e.clientX,y:e.clientY,is:S.is,ix:S.ix,iy:S.iy,r,W,H,box,raf:0};ghostStart()});
 plEl.addEventListener('pointermove',e=>{if(!pdrag)return;const p=pdrag;
- if(!p.h){placeSet(p.is,p.ix+(e.clientX-p.x)/p.W,p.iy+(e.clientY-p.y)/p.H);return}
+ if(!p.h){placeSet(p.is,p.ix+(e.clientX-p.x)/p.W,p.iy+(e.clientY-p.y)/p.H,false,true);return}
  const L=p.h[1]=='w',T=p.h[0]=='n',b=p.box,Ox=L?b.l+b.w:b.l,Oy=T?b.t+b.h:b.t,Cx=L?b.l:b.l+b.w,Cy=T?b.t:b.t+b.h,vx=Cx-Ox,vy=Cy-Oy;
  let f=((e.clientX-Ox)*vx+(e.clientY-Oy)*vy)/(vx*vx+vy*vy);if(e.altKey){f=1+(f-1)*2}f=Math.max(.03,f);
  const fw=p.r.fw*f,fh=p.r.fh*f;let fx,fy;
  if(e.altKey){fx=p.r.fx+p.r.fw/2-fw/2;fy=p.r.fy+p.r.fh/2-fh/2}else{const ox=(Ox-(b.l-p.r.fx*p.W))/p.W,oy=(Oy-(b.t-p.r.fy*p.H))/p.H;fx=L?ox-fw:ox;fy=T?oy-fh:oy}
- placeSet(p.is*f,fx-(1-fw)/2,fy-(1-fh)/2)});
-['pointerup','pointercancel'].forEach(t=>plEl.addEventListener(t,()=>{if(pdrag){pdrag=null;placeSet(S.is,S.ix,S.iy,true)}}));
+ placeSet(p.is*f,fx-(1-fw)/2,fy-(1-fh)/2,false,true)});
+['pointerup','pointercancel'].forEach(t=>plEl.addEventListener(t,()=>{if(pdrag){pdrag=null;lastInput=0;placeSet(S.is,S.ix,S.iy,true);requestAnimationFrame(()=>requestAnimationFrame(ghostEnd))}}));
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!$('sizeModal').hidden)return;
  if((e.key=='v'||e.key=='V')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setPlace(!placeOn)}
  else if(placeOn&&e.key=='Escape')setPlace(false)
