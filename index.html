@@ -50,6 +50,7 @@ button:disabled{opacity:.35;cursor:default;transform:none}
 .view{position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .view canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .view.px canvas{image-rendering:pixelated}
+.view.alpha{background:repeating-conic-gradient(light-dark(#d9d9de,#3a3a3e) 0 25%,light-dark(#fff,#2a2a2d) 0 50%) 0 0/16px 16px}
 #orig{visibility:hidden}
 .splitline{position:absolute;top:0;bottom:0;width:2px;background:var(--blue);display:none;cursor:ew-resize;touch-action:none}
 .splitline::after{content:"원본 | 효과";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--blue);color:#fff;font-size:12px;font-weight:600;padding:5px 10px;border-radius:20px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
@@ -124,6 +125,15 @@ input[type=color]::-moz-color-swatch{border:.5px solid var(--sep);border-radius:
    <div class="row2"><button id="cam">웹캠</button><button id="sample">샘플</button></div>
    <button id="play" hidden style="margin-top:8px">일시정지</button>
    <p class="note" id="srcNote">샘플 이미지 (델피니움 식물화) · 파일을 끌어다 놓거나 붙여넣어도 돼요</p>
+  </section>
+  <section>
+   <h3>배경 제거 (누끼)</h3>
+   <div class="row2" style="margin-top:0"><button id="cutAI">AI 누끼</button><button id="cutColor">배경색 지우기</button></div>
+   <div id="gCut" style="margin-top:8px"></div>
+   <label class="chk"><input type="checkbox" id="cutOn"> 누끼 적용</label>
+   <label class="chk"><input type="checkbox" id="cutT"> 배경 투명하게</label>
+   <label class="chk"><input type="checkbox" id="cutInv"> 반전 (배경만 남기기)</label>
+   <p class="note" id="cutNote">AI는 사진 속 피사체를 찾아 배경을 지워요. 처음 한 번 모델(약 100MB)을 받고, 그다음부터는 바로 돼요. 배경색 지우기는 단색 배경에 빠르고 가벼워요.</p>
   </section>
   <section>
    <h3>캔버스</h3>
@@ -314,9 +324,10 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  lstep:6,lang:0,lmin:0,lmax:1,wave:0,wfreq:6,lcut:0,
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
- fmt:'png',scale:1};
+ fmt:'png',scale:1,ctol:.16,cutT:false,cutInv:false};
 const pct={u:100,sf:'%'};
 const SL={
+ ctol:{g:'gCut',l:'허용 오차 (배경색 지우기)',min:.02,max:.6,st:.01,...pct,on:()=>cutKind=='color'},
  width:{g:'gCanvas',l:'캔버스 크기 (가로)',min:200,max:4000,st:10,sf:'px'},
  blur:{g:'gPre',l:'블러',min:0,max:20,st:.1,sf:'px'},
  grain:{g:'gPre',l:'그레인',min:0,max:1,st:.01,...pct},
@@ -383,7 +394,7 @@ const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.plays
 const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d',{willReadFrequently:true});
 const hc=[document.createElement('canvas'),document.createElement('canvas')],small=document.createElement('canvas');
 
-function setSource(el,w,h,video,note){src=el;sw=w||1;sh=h||1;isVideo=video;cache=null;srcId++;autoFit=true;
+function setSource(el,w,h,video,note){src=el;sw=w||1;sh=h||1;isVideo=video;cache=null;srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
  $('play').hidden=!video;$('vidEx').hidden=!video;$('play').textContent='일시정지';$('srcNote').textContent=note;
  drawThumb();thumbsSoon();dirty()}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -393,12 +404,44 @@ function openFile(f){if(!f)return;if(f.type=='application/json'||/\.json$/i.test
  if(f.type.startsWith('video')){vid.srcObject=null;vid.src=url;vid.onloadeddata=()=>{vid.onloadeddata=null;vid.play().catch(()=>{});setSource(vid,vid.videoWidth,vid.videoHeight,true,f.name)}}
  else{const im=new Image();im.onload=()=>setSource(im,im.naturalWidth,im.naturalHeight,false,f.name);im.onerror=()=>{$('srcNote').textContent='이 파일은 열 수 없어요'};im.src=url}}
 
-function grab(w,h){let el=src,ew=sw,eh=sh,k=0;
+function grab(w,h,cutEl){let el=cutEl||src,ew=sw,eh=sh,k=0;
  while(ew>w*2&&eh>h*2){const c=hc[k=1-k],nw=Math.max(w,Math.ceil(ew/2)),nh=Math.max(h,Math.ceil(eh/2));c.width=nw;c.height=nh;c.getContext('2d').drawImage(el,0,0,ew,eh,0,0,nw,nh);el=c;ew=nw;eh=nh}
  tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.drawImage(el,0,0,ew,eh,0,0,w,h);
  const d=tctx.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n);
- for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255}return{w,h,R,G,B}}
-function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);if(!isVideo&&cache&&cache.w==w&&cache.h==h)return cache;const r=grab(w,h);if(!isVideo)cache=r;return r}
+ for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255}
+ let A=null;if(cutEl){A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=d[i*4+3]/255}return{w,h,R,G,B,A}}
+function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();if(!isVideo&&cache&&cache.w==w&&cache.h==h&&cache.tg==tg)return cache;const r=grab(w,h,tg?cutC:null);r.tg=tg;if(!isVideo)cache=r;return r}
+/* ---------- background removal (mask) ---------- */
+let mask=null,maskId=-1,cutOn=false,cutKind='',cutBuilt=0,bgLib=null,ctT=0;
+const cutC=document.createElement('canvas'),am=document.createElement('canvas');
+const cutTag=()=>cutOn&&mask&&maskId==srcId&&!isVideo?(S.cutInv?2:1):0;
+const tActive=s=>!!(s.cutT&&cutTag());
+function buildCut(){const tg=cutTag();if(!tg)return;cutC.width=sw;cutC.height=sh;const x=cutC.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,sw,sh);
+ x.imageSmoothingEnabled=true;x.drawImage(mask,0,0,sw,sh);x.globalCompositeOperation=tg==2?'source-out':'source-in';x.drawImage(src,0,0,sw,sh);x.globalCompositeOperation='source-over';cutBuilt=tg}
+function applyAlpha(x,A,gw,gh,dw,dh,crisp){if(!A)return;am.width=gw;am.height=gh;const ac=am.getContext('2d'),im=ac.createImageData(gw,gh);
+ for(let i=0;i<gw*gh;i++)im.data[i*4+3]=A[i]<.5?0:255;ac.putImageData(im,0,0);x.save();x.globalCompositeOperation='destination-in';x.imageSmoothingEnabled=!crisp;x.drawImage(am,0,0,dw,dh);x.restore()}
+function cutUI(msg){const ok=!!(mask&&maskId==srcId);$('cutOn').checked=cutOn&&ok;$('cutOn').disabled=!ok;$('cutAI').disabled=$('cutColor').disabled=isVideo;if(msg)$('cutNote').textContent=msg;if($('w_ctol'))$('w_ctol').hidden=cutKind!='color'}
+function useMask(m,kind,msg){mask=m;maskId=srcId;cutKind=kind;cutOn=true;cutBuilt=0;cache=null;autoCache.key='';cutUI(msg);sync();drawThumb();thumbsSoon();dirty()}
+function colorMask(){const r=Math.min(1,1200/Math.max(sw,sh)),w=Math.max(1,Math.round(sw*r)),h=Math.max(1,Math.round(sh*r)),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);const im=x.getImageData(0,0,w,h),d=im.data,n=w*h;
+ const bs=[[],[],[]],add=p=>{for(let j=0;j<3;j++)bs[j].push(d[p*4+j])};for(let i=0;i<w;i++){add(i);add((h-1)*w+i)}for(let j=0;j<h;j++){add(j*w);add(j*w+w-1)}
+ const bg=bs.map(a=>{a.sort((p,q)=>p-q);return a[a.length>>1]}),tol=S.ctol*441.7,t2=tol*tol,seen=new Uint8Array(n),st=[];
+ const near=p=>{const dr=d[p*4]-bg[0],dg=d[p*4+1]-bg[1],db=d[p*4+2]-bg[2];return dr*dr+dg*dg+db*db<=t2};
+ const push=p=>{if(!seen[p]&&near(p)){seen[p]=1;st.push(p)}};
+ for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let j=0;j<h;j++){push(j*w);push(j*w+w-1)}
+ while(st.length){const p=st.pop(),px=p%w,py=p/w|0;if(px>0)push(p-1);if(px<w-1)push(p+1);if(py>0)push(p-w);if(py<h-1)push(p+w)}
+ const a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=seen[i]?0:1;boxBlur(a,w,h,1);for(let i=0;i<n;i++)d[i*4+3]=Math.round(a[i]*255);x.putImageData(im,0,0);
+ let kept=0;for(let i=0;i<n;i++)if(!seen[i])kept++;return{c,kept:kept/n}}
+function runColor(){if(!src||isVideo)return;const r=colorMask();useMask(r.c,'color',r.kept>.97?'지울 배경을 거의 못 찾았어요. 허용 오차를 올리거나 AI 누끼를 써 보세요.':`배경색과 비슷한 바깥 영역을 지웠어요 (남은 부분 ${Math.round(r.kept*100)}%). 허용 오차로 조절해요.`)}
+async function runAI(){if(!src||isVideo)return;const id=srcId,btn=$('cutAI');btn.disabled=true;const say=t=>{if(id==srcId)$('cutNote').textContent=t};say('AI 준비 중…');
+ try{bgLib=bgLib||await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  const r=Math.min(1,2048/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*r));c.height=Math.max(1,Math.round(sh*r));c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  const blob=await blobOf(c,'image/png'),fetched={};
+  const res=await bgLib.removeBackground(blob,{model:'isnet_fp16',output:{format:'image/png'},progress:(key,cur,tot)=>{if(key.startsWith('fetch')&&tot){fetched[key]=[cur,tot];let a=0,b=0;for(const v of Object.values(fetched)){a+=v[0];b+=v[1]}say(a<b?`AI 모델 받는 중… ${Math.round(a/b*100)}% (처음 한 번만)`:'배경을 지우는 중…')}else if(key.startsWith('compute'))say('배경을 지우는 중…')}});
+  if(id!=srcId)return;const bmp=await createImageBitmap(res),m=document.createElement('canvas');m.width=bmp.width;m.height=bmp.height;m.getContext('2d').drawImage(bmp,0,0);
+  useMask(m,'ai','AI로 배경을 지웠어요. 원래대로 보려면 누끼 적용을 끄면 돼요.')}
+ catch(e){console.error(e);say('AI 배경 제거에 실패했어요 ('+(e&&e.message||'오류')+'). 인터넷 연결을 확인하거나 배경색 지우기를 써 보세요.')}
+ finally{btn.disabled=isVideo}}
 
 /* ---------- preprocessing ---------- */
 function boxBlur(a,w,h,r){r=Math.max(1,Math.round(r));const t=new Float32Array(a.length),d=2*r+1;
@@ -414,7 +457,8 @@ function prep(raw,s,cellOut){const{w,h}=raw,n=w*h,R=Float32Array.from(raw.R),G=F
  if(s.detail>0){const bl=Float32Array.from(L);boxBlur(bl,w,h,1);for(let i=0;i<n;i++){const d=s.detail*(L[i]-bl[i]);L[i]=clamp(L[i]+d);R[i]=clamp(R[i]+d);G[i]=clamp(G[i]+d);B[i]=clamp(B[i]+d)}}
  if(s.grain>0){const Rn=rng(99);for(let i=0;i<n;i++){const d=(Rn()-.5)*s.grain;L[i]=clamp(L[i]+d);R[i]=clamp(R[i]+d);G[i]=clamp(G[i]+d);B[i]=clamp(B[i]+d)}}
  if(s.inv)for(let i=0;i<n;i++){L[i]=1-L[i];R[i]=1-R[i];G[i]=1-G[i];B[i]=1-B[i]}
- return{w,h,R,G,B,L}}
+ const A=raw.A||null;if(A){const pv=hex2(s.paper),pl=lum3(...pv);for(let i=0;i<n;i++)if(A[i]<.5){R[i]=pv[0];G[i]=pv[1];B[i]=pv[2];L[i]=pl}}
+ return{w,h,R,G,B,L,A}}
 
 /* ---------- quantizers ---------- */
 function ditherS(src,w,h,s,m,seed){const a=Float32Array.from(src),A=ALG(s),bias=.5-s.thresh/255;
@@ -442,7 +486,7 @@ function medianCut(R,G,B,n,N){const step=Math.max(1,Math.floor(n/24000)),px=[];f
  return boxes.filter(b=>b.length).map(bx=>{const s=[0,0,0];for(const p of bx){s[0]+=p[0];s[1]+=p[1];s[2]+=p[2]}return s.map(v=>v/bx.length)})}
 let autoCache={key:'',pal:null,t:0};
 function getPal(s,D){if(s.color=='palette'){const P=s.pal=='custom'?s.custom:(PALS[s.pal]||PALS.bw)[1];return(P&&P.length?P:['#000000','#ffffff']).map(hex2)}
- const key=srcId+'|'+s.ncol+'|'+D.w+'x'+D.h+'|'+[s.blur,s.grain,s.gamma,s.black,s.white,s.bright,s.contrast,s.sat,s.inv].join(',');const now=performance.now();
+ const key=srcId+'|'+cutTag()+'|'+s.ncol+'|'+D.w+'x'+D.h+'|'+[s.blur,s.grain,s.gamma,s.black,s.white,s.bright,s.contrast,s.sat,s.inv].join(',');const now=performance.now();
  if(autoCache.key==key&&(!isVideo||now-autoCache.t<500))return autoCache.pal;
  const pal=medianCut(D.R,D.G,D.B,D.w*D.h,s.ncol);autoCache={key,pal,t:now};return pal}
 
@@ -458,7 +502,7 @@ function svgPen(k){const P=new Map(),layers=[],f=v=>Math.round(v*k*100)/100;cons
   poly(pts,c){let s=`M${f(pts[0])} ${f(pts[1])}`;for(let i=2;i<pts.length;i+=2)s+=`L${f(pts[i])} ${f(pts[i+1])}`;get(c).push(s+'z')},
   raw(t){layers.push(t)},
   flush(op){let g='';for(const[c,p]of P)g+=`<path fill="${c}" d="${p.join('')}"/>`;P.clear();layers.push(op=='multiply'?`<g style="mix-blend-mode:multiply">${g}</g>`:g)},
-  done(W,H,bg){return`<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}" height="${f(H)}" viewBox="0 0 ${f(W)} ${f(H)}"><rect width="100%" height="100%" fill="${bg}"/>${layers.join('')}</svg>`}}}
+  done(W,H,bg){return`<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}" height="${f(H)}" viewBox="0 0 ${f(W)} ${f(H)}">${bg?`<rect width="100%" height="100%" fill="${bg}"/>`:''}${layers.join('')}</svg>`}}}
 function rrect(cx,cy,hw,hh,rot,rr){rr=Math.max(0,Math.min(rr,hw,hh));const co=Math.cos(rot),si=Math.sin(rot),pts=[],seg=rr>.3?4:0;
  const C=[[hw-rr,hh-rr,0],[-(hw-rr),hh-rr,Math.PI/2],[-(hw-rr),-(hh-rr),Math.PI],[hw-rr,-(hh-rr),1.5*Math.PI]];
  for(const[ox,oy,a0]of C)for(let j=0;j<=seg;j++){const a=a0+(seg?j/seg:0)*Math.PI/2,px=ox+rr*Math.cos(a),py=oy+rr*Math.sin(a);pts.push(cx+px*co-py*si,cy+px*si+py*co)}
@@ -472,7 +516,7 @@ const q5=v=>Math.round(v*31)/31;
 function effColor(s){return s.color=='cmyk'&&s.mode!='halftone'?'rgb':s.color}
 function render(s,k,cv,svg){
  const W=Math.max(16,Math.round(s.width)),H0=Math.max(1,Math.round(W*sh/sw)),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
- const mono=s.mode=='dither'&&col=='mono';
+ const mono=s.mode=='dither'&&col=='mono',tA=tActive(s);let mA=null,mgw=0,mgh=0,mcell=1;
  if(s.mode=='ascii')return renderAscii(s,k,cv,svg,W,H0,col,amt);
  let W2=W,H=H0;
  const setup=()=>{if(svg)return null;const cw=Math.round(W2*k),ch=Math.round(H*k);if(cv.width!=cw)cv.width=cw;if(cv.height!=ch)cv.height=ch;const x=cv.getContext('2d');x.globalCompositeOperation='source-over';x.fillStyle=s.paper;x.fillRect(0,0,cw,ch);return x};
@@ -481,21 +525,22 @@ function render(s,k,cv,svg){
    for(let i=0;i<n;i++){const v=q[i];img[i*4]=(dk[0]+(lt[0]-dk[0])*v)*255;img[i*4+1]=(dk[1]+(lt[1]-dk[1])*v)*255;img[i*4+2]=(dk[2]+(lt[2]-dk[2])*v)*255;img[i*4+3]=255}}
   else if(col=='rgb'){const m=s.levels-1,q=[D.R,D.G,D.B].map((a,j)=>ditherS(a,gw,gh,s,m,11+j));for(let i=0;i<n;i++){img[i*4]=q[0][i]*255;img[i*4+1]=q[1][i]*255;img[i*4+2]=q[2][i]*255;img[i*4+3]=255}}
   else{pal=getPal(s,D);const q=ditherV(D,s,pal);for(let i=0;i<n;i++){const P=pal[q[i]];img[i*4]=P[0]*255;img[i*4+1]=P[1]*255;img[i*4+2]=P[2]*255;img[i*4+3]=255}}
+  if(D.A){const pv=hex2(s.paper);for(let i=0;i<n;i++)if(D.A[i]<.5){img[i*4]=pv[0]*255;img[i*4+1]=pv[1]*255;img[i*4+2]=pv[2]*255;img[i*4+3]=tA?0:255}}
   info.grid=`${gw}×${gh} 셀`;info.pal=pal;
-  if(svg){const pen=svgPen(k);for(let y=0;y<gh;y++){let x0=0;for(let x=1;x<=gw;x++){const a=(y*gw+x0)*4,b=(y*gw+x)*4;if(x<gw&&img[a]==img[b]&&img[a+1]==img[b+1]&&img[a+2]==img[b+2])continue;
-     pen.rect(x0*c,y*c,(x-x0)*c,c,toHex(img[a]/255,img[a+1]/255,img[a+2]/255));x0=x}}pen.flush();return{svg:pen.done(W,H,s.paper),info}}
-  const x=setup();small.width=gw;small.height=gh;small.getContext('2d').putImageData(new ImageData(img,gw,gh),0,0);x.imageSmoothingEnabled=false;x.drawImage(small,0,0,gw*c*k,gh*c*k);return{info}}
+  if(svg){const pen=svgPen(k);for(let y=0;y<gh;y++){let x0=0;for(let x=1;x<=gw;x++){const a=(y*gw+x0)*4,b=(y*gw+x)*4;if(x<gw&&img[a]==img[b]&&img[a+1]==img[b+1]&&img[a+2]==img[b+2]&&img[a+3]==img[b+3])continue;
+     if(img[a+3])pen.rect(x0*c,y*c,(x-x0)*c,c,toHex(img[a]/255,img[a+1]/255,img[a+2]/255));x0=x}}pen.flush();return{svg:pen.done(W,H,tA?null:s.paper),info}}
+  const x=setup();small.width=gw;small.height=gh;small.getContext('2d').putImageData(new ImageData(img,gw,gh),0,0);x.imageSmoothingEnabled=false;x.drawImage(small,0,0,gw*c*k,gh*c*k);if(tA)applyAlpha(x,D.A,gw,gh,gw*c*k,gh*c*k,true);return{info}}
 
  const x=setup(),pen=svg?svgPen(k):canvasPen(x,k),Rn=rng(7);
  const colorOf=(D,sm)=>{if(col=='mono')return()=>s.ink;
   if(col=='rgb')return(px,py)=>toHex(q5(sm.R(px,py)),q5(sm.G(px,py)),q5(sm.B(px,py)));
   const pal=getPal(s,D),near=nearestFn(pal),hx=pal.map(p=>toHex(...p));info.pal=pal;return(px,py)=>hx[near(sm.R(px,py),sm.G(px,py),sm.B(px,py))]};
  if(s.mode=='halftone'){const st=s.hstep,cell=Math.max(1,st/2),gw=Math.ceil(W/cell),gh=Math.ceil(H/cell),D=prep(getRaw(gw,gh),s,cell);
-  const sm={L:sampler(D.L,gw,gh,cell),R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell)};info.grid=`간격 ${st}px`;
+  const sm={L:sampler(D.L,gw,gh,cell),R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell),A:D.A?sampler(D.A,gw,gh,cell):null};info.grid=`간격 ${st}px`;mA=D.A;mgw=gw;mgh=gh;mcell=cell;
   const screen=(angle,valueAt,fill)=>{const th=angle*Math.PI/180,co=Math.cos(th),si=Math.sin(th),dg=Math.hypot(W,H)/2+st,R2=rng(7);
    for(let v=-dg,row=0;v<=dg;v+=st,row++){const off=s.grid=='benday'&&(row&1)?st/2:0;
     for(let u=-dg+off;u<=dg;u+=st){let cx=W/2+u*co-v*si,cy=H/2+u*si+v*co;if(cx<-st||cy<-st||cx>W+st||cy>H+st)continue;
-     const a=valueAt(cx,cy);let jx=0,jy=0,js=1;if(s.noise){jx=(R2()-.5)*s.noise*st;jy=(R2()-.5)*s.noise*st;js=1+(R2()-.5)*s.noise}
+     if(sm.A&&sm.A(cx,cy)<.5)continue;const a=valueAt(cx,cy);let jx=0,jy=0,js=1;if(s.noise){jx=(R2()-.5)*s.noise*st;jy=(R2()-.5)*s.noise*st;js=1+(R2()-.5)*s.noise}
      if(a<=s.hcut||a<=0.002)continue;const d=st*(s.dmin+(s.dmax-s.dmin)*Math.sqrt(a))*js;if(d<.3)continue;const c=fill(cx,cy);cx+=jx;cy+=jy;
      if(s.round>=.98)pen.circle(cx,cy,d/2,c);else pen.poly(rrect(cx,cy,d/2,d/2,th,s.round*d/2),c)}}};
   if(col=='cmyk'){const K=p=>1-Math.max(sm.R(...p),sm.G(...p),sm.B(...p)),ch=(p,f)=>{const k=K(p);return k>=.999?0:(1-f(...p)-k)/(1-k)};
@@ -503,30 +548,30 @@ function render(s,k,cv,svg){
    for(const[c,da,f]of inks){screen(s.hang+da,f,()=>c);pen.flush('multiply')}}
   else{const cf=colorOf(D,sm);screen(s.hang,(px,py)=>amt(sm.L(px,py)),cf);pen.flush()}}
  else if(s.mode=='stipple'){const st=s.sstep,gw=Math.ceil(W/st),gh=Math.ceil(H/st),D=prep(getRaw(gw,gh),s,st),cell=st;
-  const sm={R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell)},cf=colorOf(D,sm),tries=Math.ceil(s.density),ps=s.density/tries;info.grid=`${gw}×${gh} 격자`;
-  for(let y=0;y<gh;y++)for(let x0=0;x0<gw;x0++){const a=amt(D.L[y*gw+x0]),p=Math.pow(a,s.spow)*ps;
+  const sm={R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell)},cf=colorOf(D,sm),tries=Math.ceil(s.density),ps=s.density/tries;info.grid=`${gw}×${gh} 격자`;mA=D.A;mgw=gw;mgh=gh;mcell=cell;
+  for(let y=0;y<gh;y++)for(let x0=0;x0<gw;x0++){if(D.A&&D.A[y*gw+x0]<.5){Rn();Rn();Rn();Rn();continue}const a=amt(D.L[y*gw+x0]),p=Math.pow(a,s.spow)*ps;
    for(let t=0;t<tries;t++){const r1=Rn(),r2=Rn(),r3=Rn(),r4=Rn();if(a<=s.scut||r1>=p)continue;
     const cx=(x0+.5+(r2-.5)*s.jitter)*st,cy=(y+.5+(r3-.5)*s.jitter)*st,d=st*(s.smin+(s.smax-s.smin)*a)*(.7+.6*r4);if(d<.2)continue;const c=cf(cx,cy);
     if(s.shape=='square')pen.rect(cx-d/2,cy-d/2,d,d,c);else pen.circle(cx,cy,d/2,c)}}
   pen.flush()}
  else if(s.mode=='lines'){const st=s.lstep,cell=Math.max(1,st/2),gw=Math.ceil(W/cell),gh=Math.ceil(H/cell),D=prep(getRaw(gw,gh),s,cell);
-  const sm={L:sampler(D.L,gw,gh,cell),R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell)},cf=colorOf(D,sm);info.grid=`간격 ${st}px`;
+  const sm={L:sampler(D.L,gw,gh,cell),R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell),A:D.A?sampler(D.A,gw,gh,cell):null},cf=colorOf(D,sm);info.grid=`간격 ${st}px`;mA=D.A;mgw=gw;mgh=gh;mcell=cell;
   const th=s.lang*Math.PI/180,co=Math.cos(th),si=Math.sin(th),dg=Math.hypot(W,H)/2+st,du=Math.max(1,st/3),kw=2*Math.PI*s.wfreq/Math.hypot(W,H),A=s.wave*st,inb=(x,y)=>x>=-st&&y>=-st&&x<=W+st&&y<=H+st;
   for(let v=-dg;v<=dg;v+=st){const top=[],bot=[];let prev=null;
    for(let u=-dg;u<=dg+du;u+=du){const vv=v+A*Math.sin(u*kw),cx=W/2+u*co-vv*si,cy=H/2+u*si+vv*co;if(!inb(cx,cy)){prev=null;continue}
-    const a=amt(sm.L(cx,cy)),t=a<=s.lcut?0:st*(s.lmin+(s.lmax-s.lmin)*a)/2,nx=-si*t,ny=co*t;
+    const a=amt(sm.L(cx,cy)),t=a<=s.lcut||(sm.A&&sm.A(cx,cy)<.5)?0:st*(s.lmin+(s.lmax-s.lmin)*a)/2,nx=-si*t,ny=co*t;
     if(col=='mono'){top.push(cx+nx,cy+ny);bot.push(cx-nx,cy-ny)}
     else{if(prev&&(t>.05||prev[2]>.05))pen.poly([prev[0]+prev[3],prev[1]+prev[4],cx+nx,cy+ny,cx-nx,cy-ny,prev[0]-prev[3],prev[1]-prev[4]],cf(cx,cy));prev=[cx,cy,t,nx,ny]}}
    if(col=='mono'&&top.length>2){const pts=top.slice();for(let i=bot.length-2;i>=0;i-=2)pts.push(bot[i],bot[i+1]);pen.poly(pts,s.ink)}}
   pen.flush()}
- if(svg)return{svg:pen.done(W,H,s.paper),info};return{info}}
+ if(svg)return{svg:pen.done(W,H,tA?null:s.paper),info};if(tA)applyAlpha(x,mA,mgw,mgh,mgw*mcell*k,mgh*mcell*k,false);return{info}}
 
 function asciiGrid(s,W,H0,col,amt){const cols=Math.round(s.cols),cw=W/cols,chh=cw/s.aspect,rows=Math.max(1,Math.round(H0/chh)),D=prep(getRaw(cols,rows),s,cw),cs=[...(s.chars||' #')],n=cs.length;
  let pal=null,near=null;if(col=='palette'||col=='auto'){pal=getPal(s,D);near=nearestFn(pal)}
  const lines=[],cols2=[];
  for(let y=0;y<rows;y++){let line='';const lc=[];for(let x=0;x<cols;x++){const i=y*cols+x;let v=amt(D.L[i]);
    if(s.adith&&n>1)v+=((MAT.bayer4[(y%4)*4+x%4])-.5)/(n-1);
-   line+=cs[Math.max(0,Math.min(n-1,Math.round(clamp(v)*(n-1))))];
+   line+=D.A&&D.A[i]<.5?' ':cs[Math.max(0,Math.min(n-1,Math.round(clamp(v)*(n-1))))];
    lc.push(col=='mono'?s.ink:pal?toHex(...pal[near(D.R[i],D.G[i],D.B[i])]):toHex(D.R[i],D.G[i],D.B[i]))}
   lines.push(line);cols2.push(lc)}
  if(s.border){const top='┌'+'─'.repeat(cols)+'┐',bot='└'+'─'.repeat(cols)+'┘';for(let y=0;y<rows;y++){lines[y]='│'+lines[y]+'│';cols2[y].unshift(s.ink);cols2[y].push(s.ink)}
@@ -537,9 +582,9 @@ function renderAscii(s,k,cv,svg,W,H0,col,amt){const g=asciiGrid(s,W,H0,col,amt),
  if(svg){let t='';for(let y=0;y<g.rows;y++){const cy=((y+.55)*g.chh*k).toFixed(2);
    if(col=='mono')t+=`<text x="${(g.cw*k/2).toFixed(2)}" y="${cy}" textLength="${((g.cols-1)*g.cw*k).toFixed(2)}" lengthAdjust="spacing" xml:space="preserve">${esc(g.lines[y])}</text>`;
    else{const chs=[...g.lines[y]];chs.forEach((c,x)=>{if(c!=' ')t+=`<text x="${((x+.5)*g.cw*k).toFixed(2)}" y="${cy}" fill="${g.colors[y][x]}">${esc(c)}</text>`})}}
-  const svgS=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wt*k)}" height="${Math.round(Ht*k)}" viewBox="0 0 ${Math.round(Wt*k)} ${Math.round(Ht*k)}"><rect width="100%" height="100%" fill="${s.paper}"/><g font-family='${MONO.replace(/'/g,'')}' font-size="${(fs*k).toFixed(2)}" fill="${s.ink}" text-anchor="middle" dominant-baseline="middle">${t}</g></svg>`;
+  const svgS=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wt*k)}" height="${Math.round(Ht*k)}" viewBox="0 0 ${Math.round(Wt*k)} ${Math.round(Ht*k)}">${tActive(s)?'':`<rect width="100%" height="100%" fill="${s.paper}"/>`}<g font-family='${MONO.replace(/'/g,'')}' font-size="${(fs*k).toFixed(2)}" fill="${s.ink}" text-anchor="middle" dominant-baseline="middle">${t}</g></svg>`;
   return{svg:svgS,info}}
- const w=Math.round(Wt*k),h=Math.round(Ht*k);if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;const x=cv.getContext('2d');x.fillStyle=s.paper;x.fillRect(0,0,w,h);
+ const w=Math.round(Wt*k),h=Math.round(Ht*k);if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;const x=cv.getContext('2d');if(tActive(s))x.clearRect(0,0,w,h);else{x.fillStyle=s.paper;x.fillRect(0,0,w,h)}
  x.font=`${fs*k}px ${MONO}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=s.ink;let last=s.ink;
  for(let y=0;y<g.rows;y++){const chs=[...g.lines[y]];for(let i=0;i<chs.length;i++){const c=chs[i];if(c==' ')continue;const fc=g.colors[y][i];if(fc!=last){x.fillStyle=fc;last=fc}x.fillText(c,(i+.5)*g.cw*k,(y+.55)*g.chh*k)}}
  return{info}}
@@ -556,13 +601,13 @@ function draw(){const t=performance.now();const r=render(S,1,out,false);lastInfo
  if(gifRec)gifGrab()}
 function dirty(){need=true}
 function frame(){if(src&&(need||(isVideo&&!vid.paused))){need=false;try{draw()}catch(e){console.error(e);$('stat').textContent='렌더 오류: '+e.message}}requestAnimationFrame(frame)}
-function drawThumb(){const c=$('srcThumb'),x=c.getContext('2d'),r=Math.min(c.width/sw,c.height/sh),w=sw*r,h=sh*r;x.fillStyle='#0a0a0b';x.fillRect(0,0,c.width,c.height);x.drawImage(src,(c.width-w)/2,(c.height-h)/2,w,h)}
+function drawThumb(){const c=$('srcThumb'),x=c.getContext('2d'),r=Math.min(c.width/sw,c.height/sh),w=sw*r,h=sh*r;x.fillStyle='#0a0a0b';x.fillRect(0,0,c.width,c.height);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();x.drawImage(tg?cutC:src,(c.width-w)/2,(c.height-h)/2,w,h)}
 
 /* ---------- view: zoom / pan / split ---------- */
 let zs=1,tx=0,ty=0,autoFit=true;
 function fitScale(){const r=vp.getBoundingClientRect();return Math.min((r.width-32)/out.width,(r.height-96)/out.height)}
 function layout(){const r=vp.getBoundingClientRect();if(autoFit){zs=Math.max(.02,fitScale());tx=(r.width-out.width*zs)/2;ty=56+(r.height-56-out.height*zs)/2-4}
- view.style.width=out.width+'px';view.style.height=out.height+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;view.classList.toggle('px',zs>1.01);
+ view.style.width=out.width+'px';view.style.height=out.height+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;view.classList.toggle('px',zs>1.01);view.classList.toggle('alpha',showFx&&tActive(S));
  $('z100').textContent=Math.round(zs*100)+'%';
  orig.style.visibility=!showFx?'visible':split?'visible':'hidden';orig.style.clipPath=split&&showFx?`inset(0 ${(1-splitPos)*100}% 0 0)`:'none';
  const sl=$('splitline');sl.style.display=split&&showFx?'block':'none';sl.style.left=(tx+out.width*zs*splitPos-1)+'px'}
@@ -598,9 +643,9 @@ function renderPresets(){$('presets').innerHTML=allPresets().map((p,i)=>`<button
 function thumbsSoon(){clearTimeout(thumbT);thumbT=setTimeout(drawThumbs,150)}
 function scaled(p,f){const q={...p,width:Math.round(p.width*f)};for(const k of['cell','hstep','sstep','lstep'])q[k]=Math.max(k=='hstep'?3:1,Math.round(p[k]*f*1.5));q.blur=p.blur*f;q.cols=Math.max(20,Math.round(p.cols*f*1.4));return q}
 function drawThumbs(){if(!src)return;const c0=cache;
- $('presets').querySelectorAll('button').forEach((b,i)=>{const p={...DEF,...allPresets()[i]},q=scaled(p,220/p.width);try{cache=null;render(q,1,b.querySelector('canvas'),false)}catch(e){}});
+ $('presets').querySelectorAll('button').forEach((b,i)=>{const p={...DEF,...allPresets()[i],cutT:S.cutT,cutInv:S.cutInv},q=scaled(p,220/p.width);try{cache=null;render(q,1,b.querySelector('canvas'),false)}catch(e){}});
  cache=c0;lastText='';need=true}
-function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,custom:S.custom};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
+function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
 
 /* ---------- UI building ---------- */
 for(const[k,o]of Object.entries(SL)){const u=o.u||1,el=document.createElement('div');el.className='sl';el.id='w_'+k;
@@ -623,19 +668,21 @@ function sync(){
  const col=effColor(S);$('inkW').style.visibility=col=='mono'||S.mode=='ascii'&&S.border?'visible':'hidden';
  $('palW').hidden=col!='palette';$('autoW').hidden=col!='auto';
  $('palSel').value=S.pal;$('sw').innerHTML=curPal().map((c,i)=>`<button data-i="${i}" style="background:${esc(c)}" title="${esc(c)}" aria-label="색 ${i+1} ${esc(c)}"></button>`).join('');
- $('ink').value=S.ink;$('paper').value=S.paper;$('inv').checked=!!S.inv;$('adith').checked=!!S.adith;$('border').checked=!!S.border;$('serp').checked=!!S.serp;$('comment').value=S.comment;
+ $('ink').value=S.ink;$('paper').value=S.paper;$('inv').checked=!!S.inv;$('adith').checked=!!S.adith;$('border').checked=!!S.border;$('serp').checked=!!S.serp;$('comment').value=S.comment;$('cutT').checked=!!S.cutT;$('cutInv').checked=!!S.cutInv;
  if(document.activeElement!=$('chars'))$('chars').value=S.chars;
  const ci=CHARS.findIndex(c=>c[1]==S.chars);$('charSel').value=ci<0?'x':String(ci);
  $('asciiEx').hidden=S.mode!='ascii';$('copyTxt').disabled=S.mode!='ascii';
  const F=S.fmt.toUpperCase();$('export').textContent=`${F} 내보내기 (Ctrl+S)`;
  store('dl2.s',S);undoBtns()}
-function set(k,v){S[k]=v;sync();dirty();commitSoon()}
+function set(k,v){S[k]=v;sync();dirty();commitSoon();if(k=='ctol'&&cutKind=='color'){clearTimeout(ctT);ctT=setTimeout(runColor,120)}if(k=='cutInv'){cache=null;drawThumb();thumbsSoon()}if(k=='cutT')thumbsSoon()}
 
 document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k,v=b.dataset.v;set(k,typeof DEF[k]=='number'?+v:v)}));
 $('algos').onclick=e=>{const b=e.target.closest('button');if(b)set('algo',b.dataset.v)};
 $('ink').oninput=e=>set('ink',e.target.value);$('paper').oninput=e=>set('paper',e.target.value);
 $('swapC').onclick=()=>{const a=S.ink;S.ink=S.paper;S.paper=a;sync();dirty();commit()};
-for(const id of['inv','adith','border','serp'])$(id).onchange=e=>set(id,e.target.checked);
+for(const id of['inv','adith','border','serp','cutT','cutInv'])$(id).onchange=e=>set(id,e.target.checked);
+$('cutAI').onclick=runAI;$('cutColor').onclick=runColor;
+$('cutOn').onchange=e=>{cutOn=e.target.checked&&!!mask;cache=null;autoCache.key='';cutUI();drawThumb();thumbsSoon();dirty()};
 $('comment').onchange=e=>set('comment',e.target.value);
 $('charSel').onchange=e=>{const v=e.target.value;if(v=='x'){$('chars').focus();return}set('chars',CHARS[+v][1])};
 $('chars').oninput=e=>{if(e.target.value.length)set('chars',e.target.value)};
@@ -658,7 +705,7 @@ let hist=[JSON.stringify(S)],hi=0,ct=0;
 function commit(){clearTimeout(ct);const j=JSON.stringify(S);if(j==hist[hi])return;hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>100)hist.shift();hi=hist.length-1;undoBtns()}
 function commitSoon(){clearTimeout(ct);ct=setTimeout(commit,400)}
 function undoBtns(){$('undo').disabled=hi<=0;$('redo').disabled=hi>=hist.length-1}
-function go(d){commit();const n=hi+d;if(n<0||n>=hist.length)return;hi=n;S=JSON.parse(hist[hi]);sync();dirty()}
+function go(d){commit();const n=hi+d;if(n<0||n>=hist.length)return;hi=n;S=JSON.parse(hist[hi]);cache=null;sync();drawThumb();dirty()}
 $('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);
 
 /* ---------- settings import / export ---------- */
@@ -699,7 +746,8 @@ function blobOf(c,type,q){return new Promise(r=>c.toBlob(r,type,q))}
 async function doExport(){const f=S.fmt,k=S.scale;note('만드는 중…');await new Promise(r=>setTimeout(r,20));
  try{
   if(f=='svg'){cache=null;const r=render(S,k,null,true);const b=new Blob([r.svg],{type:'image/svg+xml'});if(b.size>60e6){note('SVG가 너무 커요. 픽셀 크기를 키우거나 PNG를 써 주세요.');return}return save(b,baseName()+'.svg')}
-  const c=renderCanvas(k);
+  let c=renderCanvas(k);
+  if(tActive(S)&&(f=='jpg'||f=='gif')){const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const x2=c2.getContext('2d');x2.fillStyle=S.paper;x2.fillRect(0,0,c2.width,c2.height);x2.drawImage(c,0,0);c=c2}
   if(f=='gif'){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data,fr=toIndexed(d,c.width*c.height);return save(new Blob([gifEncode([fr],c.width,c.height,0)],{type:'image/gif'}),baseName()+'.gif')}
   const type={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[f],b=await blobOf(c,type,.95);if(!b){note('이미지가 너무 커요. 배율을 낮춰 주세요.');return}
   return save(b,baseName()+'.'+f)}catch(e){console.error(e);note('내보내기 실패: '+e.message)}}
@@ -768,7 +816,7 @@ addEventListener('keydown',e=>{const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCas
  if(k=='e')setFx(!showFx);else if(k=='c')setSplit(!split);else if(k=='f'){autoFit=true;layout()}else if(k=='0')$('z100').click();else if(k=='+'||k=='=')zoomAt(1.25);else if(k=='-')zoomAt(.8);else if(k=='escape')$('modal').hidden=true});
 
 /* ---------- start ---------- */
-drawAlgos();sync();renderPresets();loadSample();requestAnimationFrame(frame);
+drawAlgos();cutUI();sync();renderPresets();loadSample();requestAnimationFrame(frame);
 document.fonts&&document.fonts.ready.then(()=>{dirty();thumbsSoon()});
 }
 </script>
