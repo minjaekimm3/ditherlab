@@ -362,7 +362,7 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  lstep:6,lang:0,lmin:0,lmax:1,wave:0,wfreq:6,lcut:0,
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
- gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,age:0,crease:0,folds:2,wrinkle:0,stain:0,edge:0,aseed:1,
+ gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,age:0,crease:0,folds:2,wrinkle:0,stain:0,edge:0,aseed:1,scuff:0,
  fmt:'png',scale:1,ctol:.16,cutT:false,cutInv:false};
 const pct={u:100,sf:'%'};
 const SL={
@@ -414,6 +414,7 @@ const SL={
  tex:{g:'gGrain',l:'종이 결',t:'인쇄 종이의 섬유·직조 질감',min:0,max:1,st:.01,...pct},
  age:{g:'gAge',l:'빛바램',t:'누렇게 바래고 색이 빠짐',min:0,max:1,st:.01,...pct},
  crease:{g:'gAge',l:'접힘',t:'접힌 자국 (그림자·하이라이트·잉크 갈라짐)',min:0,max:1,st:.01,...pct},
+ scuff:{g:'gAge',l:'마모',t:'잉크가 긁히고 닳은 자국',min:0,max:1,st:.01,...pct},
  folds:{g:'gAge',l:'접힘 수',t:'1 = 반 접기, 2 = 4등분, 3 = 8등분, 4 = 12등분',min:1,max:4,st:1},
  wrinkle:{g:'gAge',l:'구김',t:'구겨진 종이의 굴곡',min:0,max:1,st:.01,...pct},
  stain:{g:'gAge',l:'얼룩',t:'물 얼룩·갈색 반점',min:0,max:1,st:.01,...pct},
@@ -443,8 +444,8 @@ const PRE=[
  {n:'세로 스트릭',mode:'grain',color:'mono',ink:'#0b2f9e',paper:'#9db5e8',gcell:1,gamt:.7,gclump:.3,gsharp:4,mlen:30,mang:90,nstr:80,streak:.6,bloom:.3,bloomr:20,bright:.12,gamma:1.4,contrast:1.15},
  {n:'러그 텍스처',mode:'grain',color:'mono',ink:'#1d4fa8',paper:'#f1f2f4',gcell:2,gamt:.9,gclump:.6,gsharp:1.3,mlen:24,mang:0,nstr:14,gsteps:4,bloom:.35,bloomr:16,bright:.1,gamma:1.5,contrast:1.05},
  {n:'리소 인쇄물',mode:'grain',color:'mono',ink:'#3f33c9',paper:'#e7e4ef',gcell:1,gamt:.45,gclump:.3,gsharp:2.2,tex:.55,bloom:.15,bloomr:10,contrast:1.3},
- {n:'빈티지 포스터',mode:'grain',color:'mono',ink:'#2d54a6',paper:'#ecebe4',gcell:1,gamt:.5,gclump:.5,gsharp:5,tex:.3,wear:.45,bloom:0,contrast:1.3,bright:.1,gamma:1.3,age:.4,crease:.75,folds:2,wrinkle:.45,stain:.35,edge:.4},
- {n:'오래된 신문',mode:'halftone',color:'mono',ink:'#1f1d1a',paper:'#efe9da',hstep:7,hang:45,contrast:1.2,age:.6,crease:.6,folds:3,wrinkle:.4,stain:.45,edge:.5},
+ {n:'빈티지 포스터',mode:'grain',color:'mono',ink:'#2d54a6',paper:'#ecebe4',gcell:1,gamt:.5,gclump:.5,gsharp:5,tex:.3,wear:.45,bloom:0,contrast:1.3,bright:.1,gamma:1.3,age:.45,crease:.75,folds:2,wrinkle:.4,stain:.3,edge:.5,scuff:.45},
+ {n:'오래된 신문',mode:'halftone',color:'mono',ink:'#1f1d1a',paper:'#efe9da',hstep:7,hang:45,contrast:1.2,age:.65,crease:.6,folds:3,wrinkle:.35,stain:.4,edge:.5,scuff:.3},
  {n:'복사기 그레인',mode:'grain',color:'mono',ink:'#151515',paper:'#ecebe6',gcell:1,gamt:1,gclump:.3,gsharp:5,bloom:.3,bloomr:10,contrast:1.3},
  {n:'ASCII',mode:'ascii',cols:140},
  {n:'블록 ASCII',mode:'ascii',chars:' ░▒▓█',cols:90},
@@ -630,51 +631,72 @@ function texGray(name,w,h,rot,flip){const im=texImg[name];if(!im)return null;con
  const d=x.getImageData(0,0,w,h).data,o=new Float32Array(w*h);for(let i=0;i<o.length;i++)o[i]=d[i*4]/255;return o}
 const ageC=new Map();
 function ageLayers(W,H,s){const sc=Math.min(1,700/Math.max(W,H)),w=Math.max(8,Math.round(W*sc)),h=Math.max(8,Math.round(H*sc));
- const key=[w,h,s.stain,s.edge,s.age,s.aseed,!!texImg.mottle].join('|');let L=ageC.get(key);if(L)return L;
- const R=rng(1000+s.aseed*7919),n=w*h,mn=Math.min(w,h),sd=s.aseed|0;
- const mo=texGray('mottle',w,h,sd%4,sd&4)||vnoise(w,h,mn/6,R),mo2=texGray('mottle',w,h,(sd+1)%4,!(sd&4))||vnoise(w,h,mn/3,R),en=vnoise(w,h,mn/12,R),big=vnoise(w,h,mn/1.5,R);
+ const key=[w,h,s.stain,s.edge,s.aseed,!!texImg.mottle].join('|');let L=ageC.get(key);if(L)return L;
+ const R=rng(1000+s.aseed*7919),mn=Math.min(w,h),sd=s.aseed|0;
+ const mo=texGray('mottle',w,h,sd%4,sd&4)||vnoise(w,h,mn/6,R),mo2=texGray('mottle',w,h,(sd+1)%4,!(sd&4))||vnoise(w,h,mn/3,R),en=vnoise(w,h,mn/14,R),big=vnoise(w,h,mn/1.5,R);
  const M=document.createElement('canvas');M.width=w;M.height=h;const mi=M.getContext('2d').createImageData(w,h),md=mi.data;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;let r=1,g=1,b=1;
-  if(s.age>0){const ag=s.age*clamp(.45+.9*(mo[i]-.5)+.5*(big[i]-.5));r*=1-.025*ag;g*=1-.07*ag;b*=1-.19*ag}
   if(s.stain>0){const v=mo2[i]*.6+big[i]*.4,a=Math.pow(clamp((v-.56)/.2),1.6)*s.stain,tide=Math.exp(-Math.pow((v-.585)/.018,2))*s.stain*.5;const m=a*.16+tide*.07;r*=1-m*.45;g*=1-m*.7;b*=1-m*1.1}
-  if(s.edge>0){const d=Math.min(x,y,w-1-x,h-1-y)/mn,e=Math.pow(clamp(1-d/(.03+.09*en[i]+.04*mo[i])),2)*s.edge;r*=1-e*.16;g*=1-e*.26;b*=1-e*.42}
+  if(s.edge>0){const d=Math.min(x,y,w-1-x,h-1-y)/mn,e=Math.pow(clamp(1-d/(.03+.09*en[i]+.04*mo[i])),2)*s.edge;r*=1-e*.14;g*=1-e*.24;b*=1-e*.4}
   md[i*4]=clamp(r)*255;md[i*4+1]=clamp(g)*255;md[i*4+2]=clamp(b)*255;md[i*4+3]=255}
  if(s.stain>0){const cnt=Math.round(28*s.stain);for(let j=0;j<cnt;j++){const cx=R()*w,cy=R()*h,rr=.5+Math.pow(R(),3)*3,st=.15+R()*.35;
   for(let y=Math.max(0,cy-rr-2|0);y<=Math.min(h-1,cy+rr+2);y++)for(let x=Math.max(0,cx-rr-2|0);x<=Math.min(w-1,cx+rr+2);x++){const d=Math.hypot(x-cx,y-cy)/(rr+1);if(d>1)continue;const m=Math.pow(1-d,1.5)*st*s.stain,i=(y*w+x)*4;md[i]*=1-m*.2;md[i+1]*=1-m*.38;md[i+2]*=1-m*.65}}}
- M.getContext('2d').putImageData(mi,0,0);L={M};ageC.set(key,L);if(ageC.size>6)ageC.delete(ageC.keys().next().value);return L}
+ M.getContext('2d').putImageData(mi,0,0);L={M,mo,big,en,w,h};ageC.set(key,L);if(ageC.size>6)ageC.delete(ageC.keys().next().value);return L}
 function drawTexCover(x,name,cw,ch,rot,flip){const im=texImg[name];if(!im)return;x.save();x.translate(cw/2,ch/2);x.rotate(rot*Math.PI/2);if(flip)x.scale(-1,1);
  const w2=rot%2?ch:cw,h2=rot%2?cw:ch,sc=Math.max(w2/im.width,h2/im.height)*1.02;x.drawImage(im,-im.width*sc/2,-im.height*sc/2,im.width*sc,im.height*sc);x.restore()}
-function foldPath(R,o,p,cw,ch,mn){const pos=p+(R()-.5)*.025,ang=(R()-.5)*.012,L=o=='h'?cw:ch,N=Math.max(8,Math.round(L/24)),pts=[],amp=mn*.0016;let off=0,v=0;
- for(let j=0;j<=N;j++){const t=j/N;v=v*.8+(R()-.5)*amp;off+=v;off*=.97;const a=(t-.5)*ang*L+off;pts.push(o=='h'?[t*cw,pos*ch+a]:[pos*cw+a,t*ch])}return pts}
+function foldLines(s,cw,ch){const R=rng(500+s.aseed*31),n=[1,2,4,6][Math.max(0,Math.min(3,Math.round(s.folds)-1))],mn=Math.min(cw,ch),out=[];
+ for(const[o,p]of[['h',.5],['v',.5],['h',.25],['h',.75],['v',.25],['v',.75]].slice(0,n)){const pos=p+(R()-.5)*.025,ang=(R()-.5)*.012,L=o=='h'?cw:ch,N=Math.max(8,Math.round(L/24)),pts=[],amp=mn*.0016;let off=0,v=0;
+  for(let j=0;j<=N;j++){const t=j/N;v=v*.8+(R()-.5)*amp;off+=v;off*=.97;const a=(t-.5)*ang*L+off;pts.push(o=='h'?[t*cw,pos*ch+a]:[pos*cw+a,t*ch])}
+  out.push({o,p:pos,pts,side:R()<.5?1:-1})}return out}
 function strokePts(x,pts,dx,dy){x.beginPath();x.moveTo(pts[0][0]+dx,pts[0][1]+dy);for(let i=1;i<pts.length;i++)x.lineTo(pts[i][0]+dx,pts[i][1]+dy);x.stroke()}
-function drawFolds(x,cw,ch,s,k){const R=rng(500+s.aseed*31),n=[1,2,4,6][Math.max(0,Math.min(3,Math.round(s.folds)-1))],
- lines=[['h',.5],['v',.5],['h',.25],['h',.75],['v',.25],['v',.75]].slice(0,n),mn=Math.min(cw,ch),wd=Math.max(1.2*k,mn*.0045),cr=s.crease,hasF='filter' in x;
- x.lineCap='round';x.lineJoin='round';
- for(const[o,p]of lines){const pts=foldPath(R,o,p,cw,ch,mn),nx=o=='h'?0:1,ny=o=='h'?1:0,side=R()<.5?1:-1;
-  // panel tilt: one side of the fold catches slightly less light
-  const pc=o=='h'?p*ch:p*cw,g=o=='h'?x.createLinearGradient(0,pc,0,pc+side*mn*.35):x.createLinearGradient(pc,0,pc+side*mn*.35,0);
-  g.addColorStop(0,`rgba(0,0,0,${.06*cr})`);g.addColorStop(1,'rgba(0,0,0,0)');x.globalCompositeOperation='multiply';x.globalAlpha=1;x.fillStyle=g;
-  if(o=='h')x.fillRect(0,side>0?pc:pc-mn*.35,cw,mn*.35);else x.fillRect(side>0?pc:pc-mn*.35,0,mn*.35,ch);
-  // soft shadow valley
-  x.globalCompositeOperation='multiply';if(hasF)x.filter=`blur(${(wd*1.1).toFixed(1)}px)`;x.strokeStyle=`rgba(96,80,62,${.32*cr})`;x.lineWidth=wd*2.2;strokePts(x,pts,-nx*side*wd*.6,-ny*side*wd*.6);
-  // thin bright ridge
-  x.globalCompositeOperation='screen';if(hasF)x.filter=`blur(${(wd*.45).toFixed(1)}px)`;x.strokeStyle=`rgba(255,250,238,${.5*cr})`;x.lineWidth=wd*.8;strokePts(x,pts,nx*side*wd*.55,ny*side*wd*.55);
-  if(hasF)x.filter='none';
-  // crease core
-  x.globalCompositeOperation='multiply';x.strokeStyle=`rgba(70,58,46,${.22*cr})`;x.lineWidth=Math.max(.6,.5*k);strokePts(x,pts,0,0);
-  // ink cracks: clustered white flecks along the crease
-  x.globalCompositeOperation='screen';let dens=0;
-  for(let j=0;j<pts.length-1;j++){const[a0,b0]=pts[j],[a1,b1]=pts[j+1],seg=Math.hypot(a1-a0,b1-b0);dens=dens*.7+R()*.6;const cnt=Math.round(seg/(3*k)*cr*dens*dens*1.6);
-   for(let q=0;q<cnt;q++){const t=R(),px=a0+(a1-a0)*t+nx*(R()-.5)*wd*1.4,py=b0+(b1-b0)*t+ny*(R()-.5)*wd*1.4,sl=(.8+Math.pow(R(),3)*7)*k,an=(R()-.5)*.6;
-    x.strokeStyle=`rgba(250,246,236,${(.25+R()*.6)*cr})`;x.lineWidth=(.4+R()*1.1)*k;x.beginPath();x.moveTo(px,py);x.lineTo(px+(ny+nx*an)*sl,py+(nx+ny*an)*sl);x.stroke()}}}}
-function applyAge(x,cw,ch,s,k){if(!(s.age>0||s.crease>0||s.wrinkle>0||s.stain>0||s.edge>0))return;x.save();x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
- const sd=s.aseed|0,anyAge=Math.max(s.age,s.wrinkle*.7,s.stain*.6,s.edge*.5);
- if(s.age>0){x.globalCompositeOperation='source-over';x.globalAlpha=s.age*.16;x.fillStyle='#f2ead8';x.fillRect(0,0,cw,ch)}
- x.globalAlpha=1;x.globalCompositeOperation='multiply';x.drawImage(ageLayers(cw/k,ch/k,s).M,0,0,cw,ch);
- if(s.wrinkle>0&&texImg.crumple){x.globalCompositeOperation='overlay';x.globalAlpha=Math.min(1,s.wrinkle*.9);drawTexCover(x,'crumple',cw,ch,(sd+2)%4,sd&2);
-  if(s.wrinkle>.6){x.globalCompositeOperation='soft-light';x.globalAlpha=(s.wrinkle-.6)*1.6;drawTexCover(x,'crumple',cw,ch,(sd+2)%4,sd&2)}}
- if(texImg.fiber&&anyAge>0){const pat=x.createPattern(texImg.fiber,'repeat');if(pat.setTransform)pat.setTransform(new DOMMatrix().scale(k*.9));x.globalCompositeOperation='overlay';x.globalAlpha=Math.min(.85,.25+.5*anyAge);x.fillStyle=pat;x.fillRect(0,0,cw,ch)}
- if(s.crease>0)drawFolds(x,cw,ch,s,k);x.restore()}
+let fibD=null;function fiberData(){if(fibD||!texImg.fiber)return fibD;const im=texImg.fiber,c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
+ const d=x.getImageData(0,0,c.width,c.height).data,a=new Float32Array(c.width*c.height);for(let i=0;i<a.length;i++)a[i]=d[i*4]/255;return fibD={a,w:c.width,h:c.height}}
+// wear mask: R = fold proximity, G = scratches
+function wearMask(cw,ch,s,k,F){const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#000';x.fillRect(0,0,cw,ch);
+ const mn=Math.min(cw,ch),wd=Math.max(1.2*k,mn*.0045),hasF='filter' in x;x.globalCompositeOperation='lighter';x.lineCap='round';
+ if(s.crease>0&&F.length){if(hasF)x.filter=`blur(${(wd*1.3).toFixed(1)}px)`;x.strokeStyle='#f00';x.lineWidth=wd*2.4;for(const f of F)strokePts(x,f.pts,0,0);
+  if(hasF)x.filter='none';const H=F.filter(f=>f.o=='h'),V=F.filter(f=>f.o=='v');
+  for(const a of H)for(const b of V){const px=b.p*cw,py=a.p*ch,r=wd*(5+4*s.crease),g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(255,0,0,.9)');g.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=g;x.fillRect(px-r,py-r,2*r,2*r)}}
+ if(s.scuff>0){const R=rng(77+s.aseed*13),n=Math.round(60*s.scuff);
+  for(let j=0;j<n;j++){let px=R()*cw,py=R()*ch,an=R()*Math.PI*2;const L=(.03+Math.pow(R(),2)*.25)*mn,steps=12;x.strokeStyle=`rgba(0,255,0,${(.25+R()*.75).toFixed(2)})`;x.lineWidth=(.5+R()*1.3)*k;x.beginPath();x.moveTo(px,py);
+   for(let q=0;q<steps;q++){an+=(R()-.5)*.12;px+=Math.cos(an)*L/steps;py+=Math.sin(an)*L/steps;x.lineTo(px,py)}x.stroke()}}
+ return x.getImageData(0,0,cw,ch).data}
+function inkPass(x,cw,ch,s,k,L,F){const id=x.getImageData(0,0,cw,ch),d=id.data,P=hex2(s.paper),I0=hex2(s.ink),mono=s.color=='mono',Lp=lum3(...P),Li=mono?lum3(...I0):(Lp>128?0:255),dl=Li-Lp;
+ if(Math.abs(dl)<12)return;const W=wearMask(cw,ch,s,k,F),fb=fiberData(),mn=Math.min(cw,ch),sx=L.w/cw,sy=L.h/ch,fs=1/Math.max(.5,k*.9);
+ const age=s.age,scuff=s.scuff,cr=s.crease,ed=s.edge;
+ for(let y=0;y<ch;y++){const ly=Math.min(L.h-1,y*sy|0);for(let x2=0;x2<cw;x2++){const i=y*cw+x2,o=i*4,li=ly*L.w+Math.min(L.w-1,x2*sx|0),mo=L.mo[li],big=L.big[li],en=L.en[li];
+  let f=.5,f2=.5;if(fb){f=fb.a[((y*fs|0)%fb.h)*fb.w+((x2*fs|0)%fb.w)];f2=fb.a[(((x2*fs*1.37+211)|0)%fb.h)*fb.w+(((y*fs*1.37+97)|0)%fb.w)]}
+  const r0=d[o],g0=d[o+1],b0=d[o+2],c=clamp((lum3(r0,g0,b0)-Lp)/dl);
+  // paper ageing (uneven yellowing)
+  const yl=age*clamp(.55+1.1*(mo-.5)+.6*(big-.5)),pr=P[0]*(1-.03*yl),pg=P[1]*(1-.085*yl),pb=P[2]*(1-.22*yl),pt=1-(f-.5)*.07*(age+.3);
+  // ink loss
+  let rm=0;
+  if(age>0)rm=age*.6*clamp((f-.58)*3.2);
+  if(scuff>0){const v=mo*.5+big*.5+(f2-.5)*.3;rm=Math.max(rm,clamp((v-(1-.4*scuff))/.07),W[o+1]/255*scuff)}
+  if(cr>0){const fw=W[o]/255;if(fw>0)rm=Math.max(rm,clamp((fw*(.55+.7*cr)-.62+(f2-.5)*.9+(en-.5)*.5)/.12))}
+  if(ed>0){const de=Math.min(x2,y,cw-1-x2,ch-1-y)/mn;rm=Math.max(rm,clamp(((.004+.02*en+.012*mo)*ed*2-de)/.003+(f2-.5)*1.4))}
+  const fade=age*(.12+.3*clamp(.5+(mo-.5)*1.8+(big-.5)*.7)),cE=c*(1-Math.min(1,rm))*(1-fade);
+  let ir,ig,ib;if(mono){ir=I0[0];ig=I0[1];ib=I0[2]}else if(c>.1){ir=Lp+(r0-P[0]*(1-c))/c-Lp;ig=(g0-P[1]*(1-c))/c;ib=(b0-P[2]*(1-c))/c}else{ir=r0;ig=g0;ib=b0}
+  ir*=1-.015*yl;ig*=1-.04*yl;ib*=1-.11*yl;
+  d[o]=(pr+(ir-pr)*cE)*pt;d[o+1]=(pg+(ig-pg)*cE)*pt;d[o+2]=(pb+(ib-pb)*cE)*pt}}
+ x.putImageData(id,0,0)}
+function drawFoldLight(x,cw,ch,s,k,F){const mn=Math.min(cw,ch),wd=Math.max(1.2*k,mn*.0045),cr=s.crease,hasF='filter' in x;x.lineCap='round';x.lineJoin='round';
+ for(const{o,p,pts,side}of F){const nx=o=='h'?0:1,ny=o=='h'?1:0,pc=o=='h'?p*ch:p*cw,ext=mn*.4;
+  const g=o=='h'?x.createLinearGradient(0,pc,0,pc+side*ext):x.createLinearGradient(pc,0,pc+side*ext,0);g.addColorStop(0,`rgba(0,0,0,${.07*cr})`);g.addColorStop(1,'rgba(0,0,0,0)');
+  x.globalCompositeOperation='multiply';x.globalAlpha=1;x.fillStyle=g;if(o=='h')x.fillRect(0,side>0?pc:pc-ext,cw,ext);else x.fillRect(side>0?pc:pc-ext,0,ext,ch);
+  if(hasF)x.filter=`blur(${(wd*1.2).toFixed(1)}px)`;x.strokeStyle=`rgba(90,76,60,${.26*cr})`;x.lineWidth=wd*2.2;strokePts(x,pts,-nx*side*wd*.7,-ny*side*wd*.7);
+  x.globalCompositeOperation='screen';if(hasF)x.filter=`blur(${(wd*.5).toFixed(1)}px)`;x.strokeStyle=`rgba(255,252,242,${.42*cr})`;x.lineWidth=wd*.9;strokePts(x,pts,nx*side*wd*.6,ny*side*wd*.6);
+  if(hasF)x.filter='none';x.globalCompositeOperation='multiply';x.strokeStyle=`rgba(70,60,48,${.18*cr})`;x.lineWidth=Math.max(.6,.5*k);strokePts(x,pts,0,0)}}
+function applyAge(x,cw,ch,s,k){if(!(s.age>0||s.crease>0||s.wrinkle>0||s.stain>0||s.edge>0||s.scuff>0))return;x.save();x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+ const sd=s.aseed|0,anyAge=Math.max(s.age,s.wrinkle*.7,s.stain*.6,s.edge*.5,s.scuff*.5),L=ageLayers(cw/k,ch/k,s),F=s.crease>0?foldLines(s,cw,ch):[];
+ inkPass(x,cw,ch,s,k,L,F);
+ x.globalAlpha=1;x.globalCompositeOperation='multiply';x.drawImage(L.M,0,0,cw,ch);
+ if(texImg.fiber&&anyAge>0){const pat=x.createPattern(texImg.fiber,'repeat');if(pat.setTransform)pat.setTransform(new DOMMatrix().scale(k*.9));x.globalCompositeOperation='soft-light';x.globalAlpha=Math.min(.6,.15+.35*anyAge);x.fillStyle=pat;x.fillRect(0,0,cw,ch)}
+ if(s.wrinkle>0&&texImg.crumple){x.globalCompositeOperation='overlay';x.globalAlpha=Math.min(1,s.wrinkle*.8);drawTexCover(x,'crumple',cw,ch,(sd+2)%4,sd&2)}
+ if(F.length)drawFoldLight(x,cw,ch,s,k,F);
+ // photographed-paper light falloff
+ x.globalCompositeOperation='multiply';x.globalAlpha=Math.min(1,anyAge);const mx=Math.max(cw,ch),g=x.createRadialGradient(cw*.42,ch*.38,mx*.15,cw*.5,ch*.5,mx*.8);g.addColorStop(0,'#fff');g.addColorStop(1,'#e9e4dc');x.fillStyle=g;x.fillRect(0,0,cw,ch);
+ x.restore()}
 
 /* ---------- render ---------- */
 function effColor(s){return s.color=='cmyk'&&s.mode!='halftone'?'rgb':s.color}
