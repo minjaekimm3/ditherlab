@@ -557,7 +557,12 @@ function sampler(arr,gw,gh,cell){return(x,y)=>{let fx=x/cell-.5,fy=y/cell-.5;if(
 const q5=v=>Math.round(v*31)/31;
 
 /* ---------- grain print ---------- */
-function motionBlur(a,w,h,len,ang){if(len<1.5)return a;const th=ang*Math.PI/180,dx=Math.cos(th),dy=Math.sin(th),N=Math.max(2,Math.min(24,Math.round(len))),o=new Float32Array(a.length),offs=[];
+function motionBlur(a,w,h,len,ang){if(len<1.5)return a;const o=new Float32Array(a.length),m=((ang%180)+180)%180,r=Math.max(1,Math.round(len/2));
+ if(m<1||m>179||Math.abs(m-90)<1){const Hz=m<1||m>179,lineN=Hz?w:h,lines=Hz?h:w,stp=Hz?1:w,d=2*r+1;
+  for(let l=0;l<lines;l++){const b=Hz?l*w:l;let sm=0;for(let t=-r;t<=r;t++){const q=Math.min(lineN-1,Math.max(0,t));sm+=a[b+q*stp]}
+   for(let t=0;t<lineN;t++){o[b+t*stp]=sm/d;sm+=a[b+Math.min(lineN-1,t+r+1)*stp]-a[b+Math.max(0,t-r)*stp]}}
+  return o}
+ const th=ang*Math.PI/180,dx=Math.cos(th),dy=Math.sin(th),N=Math.max(2,Math.min(48,Math.round(len))),offs=[];
  for(let j=0;j<N;j++){const t=-len/2+j*len/(N-1);offs.push([Math.round(dx*t),Math.round(dy*t)])}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let sm=0;for(let j=0;j<N;j++){let xx=x+offs[j][0],yy=y+offs[j][1];xx=xx<0?0:xx>=w?w-1:xx;yy=yy<0?0:yy>=h?h-1:yy;sm+=a[yy*w+xx]}o[y*w+x]=sm/N}return o}
 const gfC=new Map();
@@ -572,7 +577,7 @@ function upS(b,w2,h2,w,h,f){const o=new Float32Array(w*h);
    o[y*w+x]=(b[y0*w2+x0]*(1-tx)+b[y0*w2+x1]*tx)*(1-ty)+(b[y1*w2+x0]*(1-tx)+b[y1*w2+x1]*tx)*ty}}return o}
 function lowRes(a,w,h,f,fn){if(f<=1)return fn(a,w,h,1);const d=downS(a,w,h,f);return upS(fn(d.a,d.w,d.h,f),d.w,d.h,w,h,f)}
 function grainTone(a,w,h,s,c,N){const len=s.mlen/c;let L=a;
- if(len>=1.5)L=lowRes(a,w,h,Math.max(1,Math.min(8,Math.floor(len/6))),(b,bw,bh,f)=>motionBlur(b,bw,bh,len/f,s.mang));
+ if(len>=1.5)L=motionBlur(a,w,h,len,s.mang);
  if(L===a)L=Float32Array.from(a);
  if(s.bloom>0){const r=Math.max(1,s.bloomr/c/1.7),f=Math.max(1,Math.min(8,Math.floor(r/3)));
   const b=lowRes(L,w,h,f,(x,bw,bh,ff)=>{const y=Float32Array.from(x),rr=Math.max(1,r/ff);boxBlur(y,bw,bh,rr);boxBlur(y,bw,bh,rr);return y});
@@ -672,7 +677,7 @@ const out=$('out'),orig=$('orig'),view=$('view'),vp=$('vp');
 let showFx=true,split=false,splitPos=.5,lastInfo={};
 let pf=1,lastFull=0,lastInput=0,fullT=0;
 function prevS(p,f){const q={...p,width:p.width*f,blur:p.blur*f,mlen:p.mlen*f,bloomr:Math.max(2,p.bloomr*f)};for(const k of['cell','hstep','sstep','lstep','gcell'])q[k]=Math.max(k=='hstep'?3:1,p[k]*f);return q}
-function draw(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastInput<250&&lastFull>70,f=busy?Math.max(.15,Math.min(1,zs*1.1,Math.sqrt(2.5e5/(S.width*S.width*sh/sw)))):1;
+function draw(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastInput<250&&lastFull>70,f=busy?Math.min(1,Math.max(.5,zs*(devicePixelRatio||1)*1.05)):1;
  const r=render(f<.95?prevS(S,f):S,1,out,false);lastInfo=r.info;
  if(f<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,260)}else{pf=1;lastFull=performance.now()-t}
  if(S.mode!='ascii')lastText='';
