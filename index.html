@@ -109,7 +109,7 @@ input[type=color]::-moz-color-swatch{border:.5px solid var(--sep);border-radius:
 .szL{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px;font-size:12px;margin-bottom:8px}
 .szGrid{display:grid;grid-template-columns:52px 1fr 22px;gap:8px;align-items:center;font-size:12px;margin-bottom:10px}
 .szGrid input,.szGrid select,.szL select{width:100%;height:30px;box-sizing:border-box;padding:0 9px;border-radius:7px;border:.5px solid var(--sep);background:rgba(127,127,127,.12);color:inherit;font:inherit;font-size:13px;text-align:left;font-variant-numeric:tabular-nums;appearance:auto}
-.szGrid .lock{text-align:center;opacity:.7;grid-row:span 2}
+.szGrid .lock{grid-row:span 2;width:24px;height:56px;padding:0;margin:0;border:0;border-radius:6px;background:none;color:var(--mut,#888);display:grid;place-items:center;cursor:pointer}.szGrid .lock:hover{background:rgba(127,127,127,.15)}.szGrid .lock.on{color:var(--acc,#0a84ff)}.szGrid .lock .broken{display:none}.szGrid .lock:not(.on) .chain{display:none}.szGrid .lock:not(.on) .broken{display:inline}.szGrid .lock:disabled{opacity:.35;cursor:default}.szGrid input:disabled{opacity:.45}
 .szMode{margin:10px 0 6px}#szWarn{min-height:16px;color:#e8833a;font-size:11.5px;margin-bottom:6px}
 .modal>div{background:var(--card);border-radius:14px;padding:16px;width:min(520px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 
@@ -303,13 +303,13 @@ details:not([open]){padding-bottom:14px}
  <h3>이미지 크기</h3>
  <div class="szTop"><span>파일 크기</span><b id="szMem"></b><span class="sub" id="szWork"></span></div>
  <label class="szL">맞춤<select id="szPre">
-  <option value="">사용자 지정</option><option value="s1">작업 크기 (1×)</option><option value="s2">2배</option><option value="s4">4배</option>
+  <option value="">사용자 지정</option><option value="s1">원본 비율 · 작업 크기 (1×)</option><option value="s2">원본 비율 · 2배</option><option value="s4">원본 비율 · 4배</option>
   <option value="b1080x1080">인스타그램 정사각 1080</option><option value="b1080x1350">인스타그램 세로 1080×1350</option><option value="b1080x1920">스토리·릴스 1080×1920</option>
   <option value="b1920x1080">FHD 1920×1080</option><option value="b3840x2160">4K 3840×2160</option>
   <option value="p210x297">A4 (300dpi)</option><option value="p297x420">A3 (300dpi)</option><option value="p420x594">A2 (300dpi)</option><option value="p148x210">A5 (300dpi)</option>
  </select></label>
  <div class="szGrid">
-  <span>너비</span><input type="number" id="szW" min="0" step="any"><span class="lock" title="비율 고정 (원본 비율)">🔗</span>
+  <span>너비</span><input type="number" id="szW" min="0" step="any"><button class="lock on" id="szLink" title="가로세로 비율 고정 (눌러서 풀기)" aria-pressed="true"><svg viewBox="0 0 16 30" width="14" height="26"><path d="M3 2h6v6M3 28h6v-6" fill="none" stroke="currentColor" stroke-width="1.4"/><g class="chain"><rect x="5" y="9" width="6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="5" y="15" width="6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/></g><g class="broken"><path d="M8 9.5v3M8 17.5v3" stroke="currentColor" stroke-width="1.6"/></g></svg></button>
   <span>높이</span><input type="number" id="szH" min="0" step="any">
   <span>단위</span><select id="szU"><option value="px">픽셀</option><option value="cm">cm</option><option value="mm">mm</option><option value="in">인치</option><option value="pct">퍼센트</option></select><span></span>
   <span>해상도</span><input type="number" id="szD" min="1" max="2400" step="1"><span class="sub">ppi</span>
@@ -393,7 +393,7 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
  gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,age:0,crease:0,folds:2,wrinkle:0,stain:0,edge:0,aseed:1,scuff:0,
- fmt:'png',scale:1,dpi:72,ctol:.16,cutT:false,cutInv:false};
+ fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,ctol:.16,cutT:false,cutInv:false};
 const pct={u:100,sf:'%'};
 const SL={
  ctol:{g:'gCut',l:'허용 오차',t:'허용 오차 (배경색 지우기)',min:.02,max:.6,st:.01,...pct,on:()=>cutKind=='color'},
@@ -730,8 +730,9 @@ function applyAge(x,cw,ch,s,k){if(!(s.age>0||s.crease>0||s.wrinkle>0||s.stain>0|
 
 /* ---------- render ---------- */
 function effColor(s){return s.color=='cmyk'&&s.mode!='halftone'?'rgb':s.color}
+function aspH(s,W){return Math.max(1,Math.round(W*(s.hr>0?s.hr:sh/sw)))}
 function render(s,k,cv,svg){
- const W=Math.max(16,Math.round(s.width)),H0=Math.max(1,Math.round(W*sh/sw)),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
+ const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
  const mono=s.mode=='dither'&&col=='mono',tA=tActive(s);let mA=null,mgw=0,mgh=0,mcell=1;
  if(s.mode=='ascii')return renderAscii(s,k,cv,svg,W,H0,col,amt);
  let W2=W,H=H0;
@@ -882,7 +883,7 @@ function drawThumbs(){if(!src)return;const job=++thumbJob,btns=[...$('presets').
    if(thumbKey[i]!==k){const q=scaled(p,150/p.width);try{render(q,1,btns[i].querySelector('canvas'),false);thumbKey[i]=k}catch(e){}}i++}
   lastText=lt;if(i<btns.length)setTimeout(step,16)};
  step()}
-function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
+function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
 
 /* ---------- UI building ---------- */
 for(const[k,o]of Object.entries(SL)){const u=o.u||1,el=document.createElement('div');el.className='sl';el.id='w_'+k;
@@ -911,7 +912,7 @@ function sync(){
  $('asciiEx').hidden=S.mode!='ascii';$('copyTxt').disabled=S.mode!='ascii';
  const F=S.fmt.toUpperCase();{const[ow,oh]=outWH();$('export').textContent=`${F} ${ow}×${oh} 내보내기`;$('sizeInfo').textContent=sizeText()}
  store('dl2.s',S);undoBtns()}
-function set(k,v){lastInput=performance.now();S[k]=v;sync();dirty();commitSoon();if(k=='ctol'&&cutKind=='color'){clearTimeout(ctT);ctT=setTimeout(runColor,120)}if(k=='cutInv'){cache.clear();drawThumb();thumbsSoon()}if(k=='cutT')thumbsSoon()}
+function set(k,v){lastInput=performance.now();S[k]=v;if(k=='width'||k=='scale'){S.ow=S.oh=0}sync();dirty();commitSoon();if(k=='ctol'&&cutKind=='color'){clearTimeout(ctT);ctT=setTimeout(runColor,120)}if(k=='cutInv'){cache.clear();drawThumb();thumbsSoon()}if(k=='cutT')thumbsSoon()}
 
 document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k,v=b.dataset.v;set(k,typeof DEF[k]=='number'?+v:v)}));
 $('algos').onclick=e=>{const b=e.target.closest('button');if(b)set('algo',b.dataset.v)};
@@ -983,53 +984,64 @@ function blobOf(c,type,q){return new Promise(r=>c.toBlob(r,type,q))}
 async function doExport(){const f=S.fmt,k=S.scale;note('만드는 중…');await new Promise(r=>setTimeout(r,20));
  try{
   if(f=='svg'){cache.clear();const r=render(S,k,null,true);const b=new Blob([r.svg],{type:'image/svg+xml'});if(b.size>60e6){note('SVG가 너무 커요. 픽셀 크기를 키우거나 PNG를 써 주세요.');return}return save(b,baseName()+'.svg')}
-  let c=renderCanvas(k);
+  let c=exactSize(renderCanvas(k));
   if(tActive(S)&&(f=='jpg'||f=='gif')){const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const x2=c2.getContext('2d');x2.fillStyle=S.paper;x2.fillRect(0,0,c2.width,c2.height);x2.drawImage(c,0,0);c=c2}
   if(f=='gif'){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data,fr=toIndexed(d,c.width*c.height);return save(new Blob([gifEncode([fr],c.width,c.height,0)],{type:'image/gif'}),baseName()+'.gif')}
   const type={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[f],b=await withDpi(await blobOf(c,type,.95),f,S.dpi);if(!b){note('이미지가 너무 커요. 배율을 낮춰 주세요.');return}
   return save(b,baseName()+'.'+f)}catch(e){console.error(e);note('내보내기 실패: '+e.message)}}
 $('export').onclick=doExport;$('exportTop').onclick=doExport;
 /* ---------- image size (Photoshop-style) ---------- */
-function workWH(){const W=Math.max(16,Math.round(S.width));return[W,Math.max(1,Math.round(W*(sh||1)/(sw||1)))]}
-function outWH(){const[W,H]=workWH();return[Math.round(W*S.scale),Math.round(H*S.scale)]}
+function workWH(){const W=Math.max(16,Math.round(S.width));return[W,aspH(S,W)]}
+function outWH(){const[W,H]=workWH();return[S.ow&&Math.abs(S.ow-W*S.scale)<=4?S.ow:Math.round(W*S.scale),S.oh&&Math.abs(S.oh-H*S.scale)<=4?S.oh:Math.round(H*S.scale)]}
 function fmtMem(b){return b>=1e9?(b/1e9).toFixed(2)+'GB':b>=1e6?(b/1e6).toFixed(1)+'MB':Math.round(b/1e3)+'KB'}
 function sizeText(){const[w,h]=outWH(),d=S.dpi||72;return`${w}×${h}px · ${d}ppi · ${(w/d*2.54).toFixed(1)}×${(h/d*2.54).toFixed(1)}cm`}
+function exactSize(c){const[w,h]=outWH();if((c.width==w&&c.height==h)||Math.abs(c.width-w)>4||Math.abs(c.height-h)>4)return c;
+ const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');if(!tActive(S)){x.fillStyle=S.paper;x.fillRect(0,0,w,h)}x.drawImage(c,0,0);return o}
 let SZ=null;
-function szUnit(px,u,d,base){return u=='px'?px:u=='in'?px/d:u=='cm'?px/d*2.54:u=='mm'?px/d*25.4:px/base*100}
-function szPx(v,u,d,base){return u=='px'?v:u=='in'?v*d:u=='cm'?v/2.54*d:u=='mm'?v/25.4*d:v/100*base}
-function szShow(){const u=$('szU').value,[W,H]=workWH(),r=v=>u=='px'?Math.round(v):Math.round(v*100)/100;
- $('szW').value=r(szUnit(SZ.w,u,SZ.d,W));$('szH').value=r(szUnit(SZ.h,u,SZ.d,H));$('szD').value=Math.round(SZ.d*100)/100;
- const mp=SZ.w*SZ.h;$('szMem').textContent=fmtMem(mp*4);$('szWork').textContent=`· ${Math.round(SZ.w)}×${Math.round(SZ.h)}px (작업 ${W}×${H})`;
- $('szWarn').textContent=Math.max(SZ.w,SZ.h)>16000||mp>2.4e8?'너무 커요. 브라우저 한계(한 변 16000px)를 넘어요.':mp>6e7?'큰 이미지라 내보내기에 몇 초 걸릴 수 있어요.':SZ.mode=='detail'&&SZ.w>4000?'디테일 다시 계산은 작업 크기가 커져 화면이 느려질 수 있어요.':'';
- $('szOk').disabled=Math.max(SZ.w,SZ.h)>16000||mp>2.4e8;
- $('szMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v==SZ.mode));$('szMode').style.opacity=$('szRes').checked?1:.4;
+const toU=(px,u,d,base)=>u=='px'?px:u=='in'?px/d:u=='cm'?px/d*2.54:u=='mm'?px/d*25.4:px/base*100;
+const toPx=(v,u,d,base)=>u=='px'?v:u=='in'?v*d:u=='cm'?v/2.54*d:u=='mm'?v/25.4*d:v/100*base;
+const isPhys=u=>u=='cm'||u=='mm'||u=='in';
+function szShow(skip){const u=$('szU').value,rs=$('szRes').checked,r=v=>u=='px'?Math.round(v):Math.round(v*100)/100;
+ if(skip!='szW')$('szW').value=r(toU(SZ.w,u,SZ.d,SZ.bw));if(skip!='szH')$('szH').value=r(toU(SZ.h,u,SZ.d,SZ.bh));if(skip!='szD')$('szD').value=Math.round(SZ.d*100)/100;
+ const lock=!rs||SZ.link;$('szLink').classList.toggle('on',lock);$('szLink').setAttribute('aria-pressed',lock);$('szLink').disabled=!rs;
+ $('szLink').title=!rs?'리샘플링을 끄면 비율이 항상 고정돼요':lock?'가로세로 비율 고정 (눌러서 풀기)':'비율 고정 풀림 (눌러서 다시 고정)';
+ const noPx=!rs&&!isPhys(u);$('szW').disabled=noPx;$('szH').disabled=noPx;
+ const w=Math.round(SZ.w),h=Math.round(SZ.h),mp=w*h,[W,H]=workWH(),stretch=Math.abs(SZ.h/SZ.w-SZ.ar0)>.002;
+ $('szMem').textContent=fmtMem(mp*4);$('szWork').textContent=`· ${w}×${h}px · ${(w/SZ.d*2.54).toFixed(1)}×${(h/SZ.d*2.54).toFixed(1)}cm`;
+ const big=Math.max(w,h)>16000||mp>2.4e8||w<16||h<16;
+ $('szWarn').textContent=big?(w<16||h<16?'너무 작아요.':'너무 커요. 브라우저 한계(한 변 16000px)를 넘어요.'):stretch?'원본과 비율이 달라 이미지가 늘어나요.':mp>6e7?'큰 이미지라 내보내기에 몇 초 걸릴 수 있어요.':SZ.mode=='detail'&&w>4000?'디테일 다시 계산은 작업 크기가 커져 화면이 느려질 수 있어요.':'';
+ $('szOk').disabled=big;
+ $('szMode').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v==SZ.mode);b.disabled=!rs});
  ['szW','szH'].forEach(id=>$(id).step=u=='px'?1:'any')}
-function openSize(){const[w,h]=outWH();SZ={w,h,d:S.dpi||72,mode:'keep'};$('szPre').value='';$('szRes').checked=true;szShow();$('sizeModal').hidden=false;setTimeout(()=>$('szW').select(),30)}
-function szSet(px,axis){const[W,H]=workWH(),ar=H/W;if(!(px>0))return;
- if($('szRes').checked){if(axis=='w'){SZ.w=px;SZ.h=px*ar}else{SZ.h=px;SZ.w=px/ar}}
- else{/* no resample: pixels fixed, ppi changes */}
- szShow()}
-$('szW').oninput=()=>{const u=$('szU').value,[W]=workWH(),v=+$('szW').value;if($('szRes').checked||u=='px'||u=='pct'){if($('szRes').checked)szSet(szPx(v,u,SZ.d,W),'w')}else if(v>0){SZ.d=u=='in'?SZ.w/v:u=='cm'?SZ.w/(v/2.54):SZ.w/(v/25.4);szShowKeep('szW')}};
-$('szH').oninput=()=>{const u=$('szU').value,[,H]=workWH(),v=+$('szH').value;if($('szRes').checked||u=='px'||u=='pct'){if($('szRes').checked)szSet(szPx(v,u,SZ.d,H),'h')}else if(v>0){SZ.d=u=='in'?SZ.h/v:u=='cm'?SZ.h/(v/2.54):SZ.h/(v/25.4);szShowKeep('szH')}};
-function szShowKeep(id){const a=document.activeElement,v=a&&a.id==id?a.value:null;szShow();if(v!=null)$(id).value=v}
+function openSize(){const[w,h]=outWH(),[W]=workWH();SZ={w,h,d:S.dpi||72,mode:'keep',link:true,ar:h/w,bw:w,bh:h,ar0:(sh||1)/(sw||1)};$('szPre').value='';$('szRes').checked=true;$('szU').value='px';szShow();$('sizeModal').hidden=false;setTimeout(()=>$('szW').select(),30)}
+function szEdit(axis){const id=axis=='w'?'szW':'szH',u=$('szU').value,v=+$(id).value,rs=$('szRes').checked;if(!(v>0))return;$('szPre').value='';
+ if(rs){const px=toPx(v,u,SZ.d,axis=='w'?SZ.bw:SZ.bh);if(axis=='w'){SZ.w=px;if(SZ.link)SZ.h=px*SZ.ar}else{SZ.h=px;if(SZ.link)SZ.w=px/SZ.ar}}
+ else if(isPhys(u)){const inch=u=='in'?v:u=='cm'?v/2.54:v/25.4;SZ.d=(axis=='w'?SZ.w:SZ.h)/inch}
+ szShow(id)}
+$('szW').oninput=()=>szEdit('w');$('szH').oninput=()=>szEdit('h');
 $('szW').onchange=$('szH').onchange=()=>szShow();
-$('szD').oninput=()=>{const d=+$('szD').value;if(!(d>0))return;const u=$('szU').value;
- if($('szRes').checked&&u!='px'&&u!='pct'){const pw=+$('szW').value;SZ.d=d;szSet(szPx(pw,u,d,0),'w');$('szD').value=d}else{SZ.d=d;szShowKeep('szD')}};
-$('szU').onchange=()=>szShow();$('szRes').onchange=()=>szShow();
+$('szD').oninput=()=>{const d=+$('szD').value;if(!(d>0))return;const u=$('szU').value;$('szPre').value='';
+ if($('szRes').checked&&isPhys(u)){const pw=+$('szW').value,ph=+$('szH').value;SZ.d=d;SZ.w=toPx(pw,u,d,0);SZ.h=SZ.link?SZ.w*SZ.ar:toPx(ph,u,d,0)}else SZ.d=d;
+ szShow('szD')};
+$('szD').onchange=()=>szShow();
+$('szLink').onclick=()=>{if(!$('szRes').checked)return;SZ.link=!SZ.link;if(SZ.link)SZ.ar=SZ.h/SZ.w;szShow()};
+$('szU').onchange=()=>szShow();$('szRes').onchange=()=>{if(!$('szRes').checked){SZ.link=true;SZ.ar=SZ.h/SZ.w}szShow()};
 $('szMode').onclick=e=>{const b=e.target.closest('button');if(b&&$('szRes').checked){SZ.mode=b.dataset.v;szShow()}};
-$('szPre').onchange=()=>{const v=$('szPre').value,[W,H]=workWH();if(!v)return;$('szRes').checked=true;
- if(v[0]=='s'){const k=+v.slice(1);SZ.w=W*k;SZ.h=H*k}
- else{let bw,bh;if(v[0]=='b'){[bw,bh]=v.slice(1).split('x').map(Number)}else{const[mw,mh]=v.slice(1).split('x').map(Number);SZ.d=300;[bw,bh]=W>H?[mh/25.4*300,mw/25.4*300]:[mw/25.4*300,mh/25.4*300]}
-  const k=Math.min(bw/W,bh/H);SZ.w=W*k;SZ.h=H*k}
+$('szPre').onchange=()=>{const v=$('szPre').value,[W]=workWH();if(!v)return;$('szRes').checked=true;
+ if(v[0]=='s'){const k=+v.slice(1);SZ.w=W*k;SZ.h=W*SZ.ar0*k;SZ.link=true;SZ.ar=SZ.ar0}
+ else{let bw,bh;if(v[0]=='b'){[bw,bh]=v.slice(1).split('x').map(Number)}else{const[mw,mh]=v.slice(1).split('x').map(Number);SZ.d=300;const p=SZ.ar<=1;[bw,bh]=p?[mh/25.4*300,mw/25.4*300]:[mw/25.4*300,mh/25.4*300]}
+  if(SZ.link){const k=Math.min(bw/SZ.w,bh/SZ.h);SZ.w*=k;SZ.h*=k}else{SZ.w=bw;SZ.h=bh}}
  szShow()};
 $('szCancel').onclick=()=>{$('sizeModal').hidden=true};
 $('sizeModal').onclick=e=>{if(e.target.id=='sizeModal')$('sizeModal').hidden=true};
-$('szOk').onclick=()=>{const[W]=workWH();S.dpi=Math.max(1,Math.round(SZ.d*100)/100);
- if($('szRes').checked){if(SZ.mode=='detail'){S.width=Math.max(16,Math.min(8000,Math.round(SZ.w)));S.scale=1}else{S.scale=Math.max(.05,Math.round(SZ.w/W*10000)/10000)}}
- $('sizeModal').hidden=true;sync();dirty();commit();note('출력 크기: '+sizeText())};
+$('szOk').onclick=()=>{if($('szOk').disabled)return;S.dpi=Math.max(1,Math.round(SZ.d*100)/100);
+ if($('szRes').checked){const w=Math.round(SZ.w),h=Math.round(SZ.h),hr=h/w;S.hr=Math.abs(hr-SZ.ar0)<.5/Math.max(w,h)?0:hr;
+  if(SZ.mode=='detail'){S.width=Math.max(16,Math.min(8000,w));S.scale=1}else{const[W]=workWH();S.scale=Math.max(.01,w/W)}
+  S.ow=w;S.oh=h}
+ $('sizeModal').hidden=true;cache.clear();sync();dirty();commit();thumbsSoon();note('출력 크기: '+sizeText())};
 $('sizeBtn').onclick=openSize;$('sizeTop').onclick=openSize;
-addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('sizeModal').hidden){$('sizeModal').hidden=true}if(e.ctrlKey&&e.altKey&&(e.key=='i'||e.key=='I')){e.preventDefault();openSize()}
- if(e.key=='Enter'&&!$('sizeModal').hidden&&!$('szOk').disabled){e.preventDefault();$('szOk').click()}});
+addEventListener('keydown',e=>{if(!$('sizeModal').hidden){if(e.key=='Escape')$('sizeModal').hidden=true;if(e.key=='Enter'&&!$('szOk').disabled){e.preventDefault();$('szOk').click()}}
+ if(e.ctrlKey&&e.altKey&&(e.key=='i'||e.key=='I')){e.preventDefault();openSize()}});
 /* DPI metadata */
 const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=~0;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return~c>>>0}
@@ -1039,11 +1051,11 @@ async function withDpi(b,f,dpi){if(!b||!dpi)return b;const u=new Uint8Array(awai
   return out?new Blob([out],{type:'image/png'}):b}
  if(f=='jpg'&&u[2]==0xFF&&u[3]==0xE0&&u[6]==74&&u[7]==70){const d=Math.min(65535,Math.round(dpi));u[13]=1;u[14]=d>>8;u[15]=d&255;u[16]=d>>8;u[17]=d&255;return new Blob([u],{type:'image/jpeg'})}
  return b}
-$('copyImg').onclick=async()=>{try{const c=renderCanvas(S.scale);await navigator.clipboard.write([new ClipboardItem({'image/png':blobOf(c,'image/png')})]);note('이미지를 클립보드에 복사했어요.')}catch(e){note('이미지 복사가 막혀 있어요. 내보내기를 써 주세요.')}};
+$('copyImg').onclick=async()=>{try{const c=exactSize(renderCanvas(S.scale));await navigator.clipboard.write([new ClipboardItem({'image/png':blobOf(c,'image/png')})]);note('이미지를 클립보드에 복사했어요.')}catch(e){note('이미지 복사가 막혀 있어요. 내보내기를 써 주세요.')}};
 function commented(t){const L=t.split('\n');switch(S.comment){case'//':return L.map(l=>'// '+l).join('\n');case'#':return L.map(l=>'# '+l).join('\n');case'/*':return'/*\n'+t+'\n*/';case'<!--':return'<!--\n'+t+'\n-->';default:return t}}
 $('copyTxt').onclick=async()=>{try{await navigator.clipboard.writeText(commented(lastText));note('ASCII 텍스트를 복사했어요.')}catch(e){note('복사가 막혀 있어요. TXT 저장을 써 주세요.')}};
 $('txt').onclick=()=>save(new Blob([commented(lastText)],{type:'text/plain'}),`ascii-${stamp()}.txt`);
-$('html').onclick=()=>{const W=Math.round(S.width),H0=Math.max(1,Math.round(W*sh/sw)),pd=lum3(...hex2(S.paper))<.5,g=asciiGrid(S,W,H0,effColor(S),l=>pd?l:1-l);
+$('html').onclick=()=>{const W=Math.round(S.width),H0=aspH(S,W),pd=lum3(...hex2(S.paper))<.5,g=asciiGrid(S,W,H0,effColor(S),l=>pd?l:1-l);
  const body=effColor(S)=='mono'?esc(g.lines.join('\n')):g.lines.map((l,y)=>[...l].map((c,x)=>c==' '?' ':`<span style="color:${g.colors[y][x]}">${esc(c)}</span>`).join('')).join('\n');
  const doc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>ASCII</title></head><body style="margin:0;background:${S.paper}"><pre style="margin:0;padding:16px;color:${S.ink};font:${Math.max(6,Math.round(g.chh*.92))}px/${g.chh.toFixed(2)}px monospace">${body}</pre></body></html>`;
  save(new Blob([doc],{type:'text/html'}),`ascii-${stamp()}.html`)};
