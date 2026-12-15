@@ -102,6 +102,12 @@ input[type=color]::-moz-color-swatch{border:.5px solid var(--sep);border-radius:
 .kbd{color:var(--mu);font-size:12px;margin-top:10px;line-height:1.7}
 .rec{background:#ff3b30!important;color:#fff!important}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:9;padding:16px}
+.place{position:absolute;left:0;top:0;border:1px solid #0a84ff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:move;z-index:3;touch-action:none}
+.place i{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #0a84ff;border-radius:2px;box-sizing:border-box}
+.place i[data-h=nw]{left:-6px;top:-6px;cursor:nwse-resize}.place i[data-h=se]{right:-6px;bottom:-6px;cursor:nwse-resize}
+.place i[data-h=ne]{right:-6px;top:-6px;cursor:nesw-resize}.place i[data-h=sw]{left:-6px;bottom:-6px;cursor:nesw-resize}
+.place span{position:absolute;left:0;top:-24px;font-size:11px;background:#0a84ff;color:#fff;padding:2px 6px;border-radius:4px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.placeRow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}.placeRow button{margin:0;padding:0 4px}#placeBtn.on{background:var(--acc,#0a84ff);color:#fff}
 .sizeRow{display:flex;gap:6px;align-items:center}.sizeRow .seg{flex:1}.sizeRow>button{flex:none;width:auto;padding:0 10px;margin:0}
 .sizeInfo{font-size:11.5px;color:var(--mut,#888);margin:6px 2px 2px;font-variant-numeric:tabular-nums}
 .szd{width:min(400px,100%)!important}.szd h3{margin:0 0 10px}
@@ -200,6 +206,7 @@ details:not([open]){padding-bottom:14px}
   <div class="viewport" id="vp">
    <div class="view" id="view"><canvas id="out" width="10" height="10"></canvas><canvas id="orig" width="10" height="10"></canvas></div>
    <div class="splitline" id="splitline" title="끌어서 비교 위치 조절"></div>
+   <div class="place" id="place" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span id="placeTag"></span></div>
   </div>
   <div class="bar">
    <div class="grp"><button id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button><button id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button></div>
@@ -221,6 +228,8 @@ details:not([open]){padding-bottom:14px}
     <button data-v="lines">라인</button><button data-v="ascii">ASCII</button><button data-v="grain">그레인</button>
    </div>
    <div id="gCanvas"></div>
+   <div class="placeRow"><button id="placeBtn" title="이미지 배치 (V) · 끌어서 옮기고 모서리를 끌어 크기 조절">배치</button><button id="pFit" title="이미지 전체가 캔버스 안에 보이게">맞춤</button><button id="pFill" title="캔버스를 이미지로 꽉 채우기">채우기</button><button id="pCenter" title="가운데 정렬">가운데</button></div>
+   <div class="sizeInfo" id="placeInfo"></div>
   </section>
 
   <section data-mode="dither">
@@ -393,7 +402,7 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
  gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,age:0,crease:0,folds:2,wrinkle:0,stain:0,edge:0,aseed:1,scuff:0,
- fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,ctol:.16,cutT:false,cutInv:false};
+ fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,ctol:.16,cutT:false,cutInv:false};
 const pct={u:100,sf:'%'};
 const SL={
  ctol:{g:'gCut',l:'허용 오차',t:'허용 오차 (배경색 지우기)',min:.02,max:.6,st:.01,...pct,on:()=>cutKind=='color'},
@@ -491,7 +500,7 @@ const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.plays
 const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d',{willReadFrequently:true});
 const hc=[document.createElement('canvas'),document.createElement('canvas')],small=document.createElement('canvas');
 
-function setSource(el,w,h,video,note){src=el;sw=w||1;sh=h||1;isVideo=video;cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
+function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0}src=el;sw=w||1;sh=h||1;isVideo=video;cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
  $('play').hidden=!video;$('vidEx').hidden=!video;$('play').textContent='일시정지';$('srcNote').textContent=note;
  drawThumb();thumbsSoon();dirty()}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -501,14 +510,17 @@ function openFile(f){if(!f)return;if(f.type=='application/json'||/\.json$/i.test
  if(f.type.startsWith('video')){vid.srcObject=null;vid.src=url;vid.onloadeddata=()=>{vid.onloadeddata=null;vid.play().catch(()=>{});setSource(vid,vid.videoWidth,vid.videoHeight,true,f.name)}}
  else{const im=new Image();im.onload=()=>setSource(im,im.naturalWidth,im.naturalHeight,false,f.name);im.onerror=()=>{$('srcNote').textContent='이 파일은 열 수 없어요'};im.src=url}}
 
-function grab(w,h,cutEl){let el=cutEl||src,ew=sw,eh=sh,k=0;
- while(ew>w*2&&eh>h*2){const c=hc[k=1-k],nw=Math.max(w,Math.ceil(ew/2)),nh=Math.max(h,Math.ceil(eh/2));c.width=nw;c.height=nh;c.getContext('2d').drawImage(el,0,0,ew,eh,0,0,nw,nh);el=c;ew=nw;eh=nh}
- tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.drawImage(el,0,0,ew,eh,0,0,w,h);
+let PL={hr:0,is:1,ix:0,iy:0};
+const placed=p=>!!(p.hr>0||p.is!=1||p.ix||p.iy);
+function placeFr(p,a){/* a = canvas h/w ; returns image rect as fractions of canvas */const fit=Math.min(1,a*sw/sh),fw=fit*p.is,fh=fw*sh/sw/a;return{fx:(1-fw)/2+p.ix,fy:(1-fh)/2+p.iy,fw,fh}}
+function grab(w,h,cutEl){let el=cutEl||src,ew=sw,eh=sh,k=0;const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h,tw=Math.max(1,Math.min(w*4,dw)),th=Math.max(1,Math.min(h*4,dh));
+ while(ew>tw*2&&eh>th*2){const c=hc[k=1-k],nw=Math.max(tw|0,Math.ceil(ew/2)),nh=Math.max(th|0,Math.ceil(eh/2));c.width=nw;c.height=nh;c.getContext('2d').drawImage(el,0,0,ew,eh,0,0,nw,nh);el=c;ew=nw;eh=nh}
+ tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.drawImage(el,0,0,ew,eh,dx,dy,dw,dh);
  const d=tctx.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n);
  for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255}
- let A=null;if(cutEl){A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=d[i*4+3]/255}return{w,h,R,G,B,A}}
+ let A=null;if(cutEl||pl){A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=d[i*4+3]/255}return{w,h,R,G,B,A}}
 const rawC=new Map(),cache={clear:()=>rawC.clear()};
-function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=w+'x'+h+'|'+tg;if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=grab(w,h,tg?cutC:null);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
+function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=w+'x'+h+'|'+tg+'|'+(placed(PL)?[PL.hr,PL.is,PL.ix,PL.iy].join(','):'');if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=grab(w,h,tg?cutC:null);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
 /* ---------- background removal (mask) ---------- */
 let mask=null,maskId=-1,cutOn=false,cutKind='',cutBuilt=0,bgLib=null,ctT=0;
 const cutC=document.createElement('canvas'),am=document.createElement('canvas');
@@ -732,7 +744,7 @@ function applyAge(x,cw,ch,s,k){if(!(s.age>0||s.crease>0||s.wrinkle>0||s.stain>0|
 function effColor(s){return s.color=='cmyk'&&s.mode!='halftone'?'rgb':s.color}
 function aspH(s,W){return Math.max(1,Math.round(W*(s.hr>0?s.hr:sh/sw)))}
 function render(s,k,cv,svg){
- const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
+ PL={hr:s.hr||0,is:s.is||1,ix:s.ix||0,iy:s.iy||0};const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
  const mono=s.mode=='dither'&&col=='mono',tA=tActive(s);let mA=null,mgw=0,mgh=0,mcell=1;
  if(s.mode=='ascii')return renderAscii(s,k,cv,svg,W,H0,col,amt);
  let W2=W,H=H0;
@@ -841,7 +853,7 @@ let zs=1,tx=0,ty=0,autoFit=true;
 const OW=()=>out.width/pf,OH=()=>out.height/pf;
 function fitScale(){const r=vp.getBoundingClientRect();return Math.min((r.width-32)/OW(),(r.height-96)/OH())}
 function layout(){const r=vp.getBoundingClientRect();if(autoFit){zs=Math.max(.02,fitScale());tx=(r.width-OW()*zs)/2;ty=56+(r.height-56-OH()*zs)/2-4}
- view.style.width=OW()+'px';view.style.height=OH()+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;view.classList.toggle('px',zs>1.01);view.classList.toggle('alpha',showFx&&tActive(S));
+ view.style.width=OW()+'px';view.style.height=OH()+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;if(typeof placeUI=='function'&&placeOn)placeUI();view.classList.toggle('px',zs>1.01);view.classList.toggle('alpha',showFx&&tActive(S));
  $('z100').textContent=Math.round(zs*100)+'%';
  orig.style.visibility=!showFx?'visible':split?'visible':'hidden';orig.style.clipPath=split&&showFx?`inset(0 ${(1-splitPos)*100}% 0 0)`:'none';
  const sl=$('splitline');sl.style.display=split&&showFx?'block':'none';sl.style.left=(tx+OW()*zs*splitPos-1)+'px'}
@@ -883,7 +895,7 @@ function drawThumbs(){if(!src)return;const job=++thumbJob,btns=[...$('presets').
    if(thumbKey[i]!==k){const q=scaled(p,150/p.width);try{render(q,1,btns[i].querySelector('canvas'),false);thumbKey[i]=k}catch(e){}}i++}
   lastText=lt;if(i<btns.length)setTimeout(step,16)};
  step()}
-function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
+function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
 
 /* ---------- UI building ---------- */
 for(const[k,o]of Object.entries(SL)){const u=o.u||1,el=document.createElement('div');el.className='sl';el.id='w_'+k;
@@ -1009,7 +1021,7 @@ function szShow(skip){const u=$('szU').value,rs=$('szRes').checked,r=v=>u=='px'?
  const w=Math.round(SZ.w),h=Math.round(SZ.h),mp=w*h,[W,H]=workWH(),stretch=Math.abs(SZ.h/SZ.w-SZ.ar0)>.002;
  $('szMem').textContent=fmtMem(mp*4);$('szWork').textContent=`· ${w}×${h}px · ${(w/SZ.d*2.54).toFixed(1)}×${(h/SZ.d*2.54).toFixed(1)}cm`;
  const big=Math.max(w,h)>16000||mp>2.4e8||w<16||h<16;
- $('szWarn').textContent=big?(w<16||h<16?'너무 작아요.':'너무 커요. 브라우저 한계(한 변 16000px)를 넘어요.'):stretch?'원본과 비율이 달라 이미지가 늘어나요.':mp>6e7?'큰 이미지라 내보내기에 몇 초 걸릴 수 있어요.':SZ.mode=='detail'&&w>4000?'디테일 다시 계산은 작업 크기가 커져 화면이 느려질 수 있어요.':'';
+ $('szWarn').textContent=big?(w<16||h<16?'너무 작아요.':'너무 커요. 브라우저 한계(한 변 16000px)를 넘어요.'):stretch?'캔버스 비율만 바뀌고 이미지는 늘어나지 않아요. 확인 후 배치로 옮기고 크기를 조절하세요.':mp>6e7?'큰 이미지라 내보내기에 몇 초 걸릴 수 있어요.':SZ.mode=='detail'&&w>4000?'디테일 다시 계산은 작업 크기가 커져 화면이 느려질 수 있어요.':'';
  $('szOk').disabled=big;
  $('szMode').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v==SZ.mode);b.disabled=!rs});
  ['szW','szH'].forEach(id=>$(id).step=u=='px'?1:'any')}
@@ -1038,7 +1050,35 @@ $('szOk').onclick=()=>{if($('szOk').disabled)return;S.dpi=Math.max(1,Math.round(
  if($('szRes').checked){const w=Math.round(SZ.w),h=Math.round(SZ.h),hr=h/w;S.hr=Math.abs(hr-SZ.ar0)<.5/Math.max(w,h)?0:hr;
   if(SZ.mode=='detail'){S.width=Math.max(16,Math.min(8000,w));S.scale=1}else{const[W]=workWH();S.scale=Math.max(.01,w/W)}
   S.ow=w;S.oh=h}
- $('sizeModal').hidden=true;cache.clear();sync();dirty();commit();thumbsSoon();note('출력 크기: '+sizeText())};
+ $('sizeModal').hidden=true;cache.clear();sync();dirty();commit();thumbsSoon();note('출력 크기: '+sizeText());if(S.hr>0)setPlace(true)};
+/* ---------- image placement (move / scale like Photoshop free transform) ---------- */
+let placeOn=false,pdrag=null;const plEl=$('place');
+function canvA(){return OH()/OW()}
+function placeUI(){$('placeBtn').classList.toggle('on',placeOn);const r=placeFr(S,canvA());$('placeInfo').textContent=`이미지 ${Math.round(S.is*100)}% · 위치 ${Math.round(S.ix*100)}, ${Math.round(S.iy*100)}`;
+ plEl.hidden=!placeOn||!src;if(plEl.hidden)return;const W=OW()*zs,H=OH()*zs;
+ plEl.style.left=(tx+r.fx*W)+'px';plEl.style.top=(ty+r.fy*H)+'px';plEl.style.width=(r.fw*W)+'px';plEl.style.height=(r.fh*H)+'px';
+ const[ow,oh]=outWH();$('placeTag').textContent=`${Math.round(r.fw*ow)}×${Math.round(r.fh*oh)}px · ${Math.round(S.is*100)}%`}
+function setPlace(v){placeOn=v;placeUI();if(v)note('이미지를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요. Esc나 V로 끝내기')}
+$('placeBtn').onclick=()=>setPlace(!placeOn);
+function placeSet(is,ix,iy,done){S.is=Math.max(.02,Math.min(50,is));S.ix=ix;S.iy=iy;lastInput=performance.now();dirty();placeUI();if(done){sync();commit();thumbsSoon()}}
+$('pFit').onclick=()=>placeSet(1,0,0,true);
+$('pFill').onclick=()=>{const r=placeFr({is:1,ix:0,iy:0},canvA());placeSet(1/Math.min(r.fw,r.fh),0,0,true)};
+$('pCenter').onclick=()=>placeSet(S.is,0,0,true);
+plEl.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();plEl.setPointerCapture(e.pointerId);const h=e.target.dataset&&e.target.dataset.h,r=placeFr(S,canvA()),W=OW()*zs,H=OH()*zs,vr=vp.getBoundingClientRect();
+ const box={l:vr.left+tx+r.fx*W,t:vr.top+ty+r.fy*H,w:r.fw*W,h:r.fh*H};
+ pdrag={h,x:e.clientX,y:e.clientY,is:S.is,ix:S.ix,iy:S.iy,r,W,H,box}});
+plEl.addEventListener('pointermove',e=>{if(!pdrag)return;const p=pdrag;
+ if(!p.h){placeSet(p.is,p.ix+(e.clientX-p.x)/p.W,p.iy+(e.clientY-p.y)/p.H);return}
+ const L=p.h[1]=='w',T=p.h[0]=='n',b=p.box,Ox=L?b.l+b.w:b.l,Oy=T?b.t+b.h:b.t,Cx=L?b.l:b.l+b.w,Cy=T?b.t:b.t+b.h,vx=Cx-Ox,vy=Cy-Oy;
+ let f=((e.clientX-Ox)*vx+(e.clientY-Oy)*vy)/(vx*vx+vy*vy);if(e.altKey){f=1+(f-1)*2}f=Math.max(.03,f);
+ const fw=p.r.fw*f,fh=p.r.fh*f;let fx,fy;
+ if(e.altKey){fx=p.r.fx+p.r.fw/2-fw/2;fy=p.r.fy+p.r.fh/2-fh/2}else{const ox=(Ox-(b.l-p.r.fx*p.W))/p.W,oy=(Oy-(b.t-p.r.fy*p.H))/p.H;fx=L?ox-fw:ox;fy=T?oy-fh:oy}
+ placeSet(p.is*f,fx-(1-fw)/2,fy-(1-fh)/2)});
+['pointerup','pointercancel'].forEach(t=>plEl.addEventListener(t,()=>{if(pdrag){pdrag=null;placeSet(S.is,S.ix,S.iy,true)}}));
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!$('sizeModal').hidden)return;
+ if((e.key=='v'||e.key=='V')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setPlace(!placeOn)}
+ else if(placeOn&&e.key=='Escape')setPlace(false)
+ else if(placeOn&&e.key.startsWith('Arrow')){e.preventDefault();const st=e.shiftKey?.01:.002,dx=e.key=='ArrowLeft'?-st:e.key=='ArrowRight'?st:0,dy=e.key=='ArrowUp'?-st:e.key=='ArrowDown'?st:0;placeSet(S.is,S.ix+dx,S.iy+dy,true)}});
 $('sizeBtn').onclick=openSize;$('sizeTop').onclick=openSize;
 addEventListener('keydown',e=>{if(!$('sizeModal').hidden){if(e.key=='Escape')$('sizeModal').hidden=true;if(e.key=='Enter'&&!$('szOk').disabled){e.preventDefault();$('szOk').click()}}
  if(e.ctrlKey&&e.altKey&&(e.key=='i'||e.key=='I')){e.preventDefault();openSize()}});
