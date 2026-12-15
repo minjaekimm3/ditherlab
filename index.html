@@ -1041,8 +1041,8 @@ $('szU').onchange=()=>szShow();$('szRes').onchange=()=>{if(!$('szRes').checked){
 $('szMode').onclick=e=>{const b=e.target.closest('button');if(b&&$('szRes').checked){SZ.mode=b.dataset.v;szShow()}};
 $('szPre').onchange=()=>{const v=$('szPre').value,[W]=workWH();if(!v)return;$('szRes').checked=true;
  if(v[0]=='s'){const k=+v.slice(1);SZ.w=W*k;SZ.h=W*SZ.ar0*k;SZ.link=true;SZ.ar=SZ.ar0}
- else{let bw,bh;if(v[0]=='b'){[bw,bh]=v.slice(1).split('x').map(Number)}else{const[mw,mh]=v.slice(1).split('x').map(Number);SZ.d=300;const p=SZ.ar<=1;[bw,bh]=p?[mh/25.4*300,mw/25.4*300]:[mw/25.4*300,mh/25.4*300]}
-  if(SZ.link){const k=Math.min(bw/SZ.w,bh/SZ.h);SZ.w*=k;SZ.h*=k}else{SZ.w=bw;SZ.h=bh}}
+ else{let bw,bh;if(v[0]=='b'){[bw,bh]=v.slice(1).split('x').map(Number)}else{const[mw,mh]=v.slice(1).split('x').map(Number);SZ.d=300;const land=SZ.h<SZ.w;[bw,bh]=land?[mh/25.4*300,mw/25.4*300]:[mw/25.4*300,mh/25.4*300]}
+  SZ.w=bw;SZ.h=bh;SZ.link=false}
  szShow()};
 $('szCancel').onclick=()=>{$('sizeModal').hidden=true};
 $('sizeModal').onclick=e=>{if(e.target.id=='sizeModal')$('sizeModal').hidden=true};
