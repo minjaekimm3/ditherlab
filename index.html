@@ -265,6 +265,17 @@ input[type=range]::-moz-range-thumb{width:20px;height:14px;border-radius:999px;b
 .modal>div{background:rgba(40,40,44,.86);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),var(--hl)}
 .szGrid input,.szGrid select,.szL select{background:var(--fill);border:0;border-radius:8px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.06)}
 @media(max-width:980px){.app{padding:8px;gap:8px}aside{border-radius:16px}.stage{border-radius:16px;background:#0e0e10}}
+
+/* ===== light paint: no blur, small shadows, isolated layers (fast on any GPU) ===== */
+*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root,:root[data-theme]{--side:#242428;--card:#242428;--panel:#242428}
+.bar .grp,.stat,.toast{background:#2a2a2e!important;box-shadow:0 0 0 .5px rgba(255,255,255,.1)!important}
+.modal{background:rgba(0,0,0,.55)!important}
+.modal .szd,.szd{background:#2a2a2e!important;box-shadow:0 0 0 .5px rgba(255,255,255,.12)!important}
+aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!important;contain:layout paint;will-change:scroll-position;overscroll-behavior:contain}
+.view{box-shadow:none!important;will-change:transform}
+.stage{contain:strict}
+.view canvas{will-change:contents}
 </style>
 </head>
 <body>
