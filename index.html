@@ -632,7 +632,8 @@ const lyT=i=>i?EX[i-1]:S, lyWH=i=>i?[EX[i-1].w,EX[i-1].h]:[sw,sh];
 const placed=p=>!!(p.hr>0||p.is!=1||p.ix||p.iy||p.rot||EX.length);
 function drawR(x,el,sx,sy,sw0,sh0,dx,dy,dw,dh,rot){if(!rot){x.drawImage(el,sx,sy,sw0,sh0,dx,dy,dw,dh);return}x.save();x.translate(dx+dw/2,dy+dh/2);x.rotate(rot*Math.PI/180);x.drawImage(el,sx,sy,sw0,sh0,-dw/2,-dh/2,dw,dh);x.restore()}
 function placeFr(p,a,lw=sw,lh=sh){/* a = canvas h/w ; image rect as fractions of canvas */const fit=Math.min(1,a*lw/lh),fw=fit*p.is,fh=fw*lh/lw/a;return{fx:(1-fw)/2+p.ix,fy:(1-fh)/2+p.iy,fw,fh}}
-const exSig=()=>EX.map(l=>[l.id,l.ver||0,l.is,l.ix,l.iy,l.rot||0,l.op,l.bl,l.vis?1:0].join(',')).join(';');
+let BOP=1,BBL='source-over';
+const exSig=()=>BOP+','+BBL+(BOP<1||BBL!='source-over'?S.paper:'')+'|'+EX.map(l=>[l.id,l.ver||0,l.is,l.ix,l.iy,l.rot||0,l.op,l.bl,l.vis?1:0].join(',')).join(';');
 function layBuild(l){let el=l.img;if(l.cutOn&&l.mask){const c=document.createElement('canvas');c.width=l.w;c.height=l.h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.drawImage(l.mask,0,0,l.w,l.h);x.globalCompositeOperation=l.cutInv?'source-out':'source-in';x.drawImage(l.img,0,0,l.w,l.h);el=c}
  l.mid=smallOf(el,l.w,l.h,3000);l.small=smallOf(el,l.w,l.h,1200);l.ver=(l.ver||0)+1}
 /* mip pyramid: reuse pre-halved copies instead of re-shrinking big images every frame */
@@ -642,7 +643,7 @@ function pyrPick(el,ew,eh,dw,dh){if(isVideo&&el===src)return{c:el,w:ew,h:eh};let
  for(;;){const L=P[i];if(L.w/2<tw||L.h/2<th||L.w<8||L.h<8)return L;
   if(!P[i+1]){const nw=Math.ceil(L.w/2),nh=Math.ceil(L.h/2),c=document.createElement('canvas');c.width=nw;c.height=nh;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,nw,nh);P[i+1]={c,w:nw,h:nh}}i++}}
 function grab(w,h,cutEl,raw){const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h;const PB=pyrPick(cutEl||src,sw,sh,dw,dh),el=PB.c,ew=PB.w,eh=PB.h;
- tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;drawR(tctx,el,0,0,ew,eh,dx,dy,dw,dh,PL.rot);
+ tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;if(BOP<1||BBL!='source-over'){tctx.fillStyle=S.paper||'#ffffff';tctx.fillRect(0,0,w,h);tctx.globalAlpha=BOP;tctx.globalCompositeOperation=BBL}drawR(tctx,el,0,0,ew,eh,dx,dy,dw,dh,PL.rot);tctx.globalAlpha=1;tctx.globalCompositeOperation='source-over';
  for(const l of EX){if(!l.vis||l.op<=0)continue;const q=placeFr(l,h/w,l.w,l.h);tctx.globalAlpha=l.op;tctx.globalCompositeOperation=l.bl;const M=pyrPick(l.mid,l.mid.width,l.mid.height,q.fw*w,q.fh*h);drawR(tctx,M.c,0,0,M.w,M.h,q.fx*w,q.fy*h,q.fw*w,q.fh*h,l.rot||0)}
  tctx.globalAlpha=1;tctx.globalCompositeOperation='source-over';
  if(raw)return tctx.getImageData(0,0,w,h);
@@ -1255,13 +1256,13 @@ function layThumbs(){document.querySelectorAll('#layList canvas').forEach(c=>{co
 function layUI(){if(AL>EX.length)AL=EX.length;const rows=[];for(let i=EX.length;i>=0;i--){const l=i?EX[i-1]:null;
   rows.push(`<div class="lyr${i==AL?' on':''}" data-i="${i}"><canvas width="40" height="30" data-i="${i}"></canvas><span class="ln">${esc(l?l.name:'배경 (소스)')}</span>${l?`<button class="eye${l.vis?'':' off'}" data-eye="${i}" title="보이기/숨기기" aria-label="보이기/숨기기">${l.vis?'●':'○'}</button>`:''}</div>`)}
  $('layList').innerHTML=rows.join('');layThumbs();
- const l=AL?EX[AL-1]:null;$('layOpts').hidden=!src;$('rowOp').hidden=$('rowBl').hidden=!l;if(l){$('layOp').value=Math.round(l.op*100);$('layOpV').textContent=Math.round(l.op*100)+'%';$('layBl').value=l.bl}syncRot();
+ const l=AL?EX[AL-1]:null;$('layOpts').hidden=!src;$('rowOp').hidden=$('rowBl').hidden=false;{const op=l?l.op:BOP,bl=l?l.bl:BBL;$('layOp').value=Math.round(op*100);$('layOpV').textContent=Math.round(op*100)+'%';$('layBl').value=bl}syncRot();
  $('layDel').disabled=!AL;$('layUp').disabled=!AL||AL==EX.length;$('layDn').disabled=AL<=1;if(placeOn)placeUI();cutUI()}
 function layChanged(){lastInput=performance.now();dirty();clearTimeout(layChanged.t);layChanged.t=setTimeout(()=>{thumbsSoon()},300)}
 $('layList').onclick=e=>{const eye=e.target.closest('[data-eye]');if(eye){const l=EX[+eye.dataset.eye-1];l.vis=!l.vis;layUI();layChanged();return}const row=e.target.closest('.lyr');if(row){AL=+row.dataset.i;layUI()}};
 $('layList').ondblclick=e=>{const row=e.target.closest('.lyr');if(row){AL=+row.dataset.i;layUI();setPlace(true)}};
-$('layOp').oninput=()=>{const l=EX[AL-1];if(!l)return;l.op=$('layOp').value/100;$('layOpV').textContent=$('layOp').value+'%';layChanged()};
-$('layBl').onchange=()=>{const l=EX[AL-1];if(!l)return;l.bl=$('layBl').value;layChanged()}
+$('layOp').oninput=()=>{const l=EX[AL-1],v=$('layOp').value/100;if(l)l.op=v;else BOP=v;$('layOpV').textContent=$('layOp').value+'%';layChanged()};
+$('layBl').onchange=()=>{const l=EX[AL-1];if(l)l.bl=$('layBl').value;else BBL=$('layBl').value;layChanged()}
 function syncRot(){const r=Math.round(lyT(AL).rot||0);$('layRot').value=r;if(document.activeElement!=$('layRotV'))$('layRotV').value=r}
 function setRot(v,done){v=Math.max(-180,Math.min(180,+v||0));lyT(AL).rot=v;syncRot();placeSet(lyT(AL).is,lyT(AL).ix,lyT(AL).iy,done)}
 $('layRot').oninput=e=>setRot(e.target.value,false);$('layRot').onchange=e=>setRot(e.target.value,true);$('layRot').ondblclick=()=>setRot(0,true);
