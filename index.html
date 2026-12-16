@@ -171,6 +171,100 @@ details:not([open]){padding-bottom:14px}
  select,.txt,.num{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ===== macOS (dark, glass) theme ===== */
+:root,:root[data-theme]{color-scheme:dark;
+ --bg:#101012;--side:rgba(38,38,42,.72);--card:rgba(38,38,42,.72);--panel:rgba(36,36,40,.78);
+ --fill:rgba(255,255,255,.075);--fill2:rgba(255,255,255,.13);--fill3:rgba(255,255,255,.2);
+ --sep:rgba(255,255,255,.07);--line:rgba(255,255,255,.1);--ink:rgba(255,255,255,.92);--mu:rgba(235,235,245,.55);--mu2:rgba(235,235,245,.32);
+ --blue:#0a84ff;--acc:#0a84ff;--mut:rgba(235,235,245,.55);--seg:rgba(255,255,255,.2);--stage:#101012;--green:#0a84ff;
+ --glass:saturate(180%) blur(28px);--hl:inset 0 .5px 0 rgba(255,255,255,.09),inset 0 0 0 .5px rgba(255,255,255,.06);
+ --sh:0 12px 40px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.35)}
+html,body{background:radial-gradient(1200px 700px at 50% 30%,#1b1b1f 0%,#0e0e10 70%) fixed #0e0e10}
+body{font:12.5px/1.38 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI Variable Text","Segoe UI","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.01em;color:var(--ink)}
+::selection{background:rgba(10,132,255,.45)}
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:9px;border:3px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:rgba(255,255,255,.28)}::-webkit-scrollbar-track{background:transparent}
+.app{gap:12px;padding:12px;grid-template-columns:272px minmax(0,1fr) 284px}
+/* floating glass sidebars */
+aside{background:linear-gradient(180deg,#26262a,#222226);border:0;border-radius:20px;box-shadow:var(--sh),var(--hl);padding:0 0 6px}
+.brand{padding:16px 18px 10px;font-size:13px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.brand i{color:var(--ink);opacity:.55}
+section,details{border-top:0;padding:12px 18px 14px;position:relative}
+section+section::before,section+details::before,details+details::before,details+section::before{content:"";position:absolute;top:0;left:18px;right:18px;height:.5px;background:var(--line)}
+h3,summary{font-size:11px;font-weight:600;color:var(--mu);text-transform:none;letter-spacing:.01em;margin:0 0 10px}
+h3 .sub{color:var(--mu2);font-size:11px;font-weight:500}
+summary{color:var(--mu)}summary:hover{color:var(--ink)}
+summary::after{border-color:var(--mu2)}
+/* controls */
+button,.btn{background:var(--fill);color:var(--ink);border-radius:8px;min-height:28px;font-size:12px;font-weight:500;box-shadow:inset 0 .5px 0 rgba(255,255,255,.06)}
+button:hover,.btn:hover{background:var(--fill2)}
+button:active,.btn:active{background:var(--fill3);transform:none}
+.primary{background:var(--blue);color:#fff;border-radius:999px;min-height:30px;box-shadow:0 1px 2px rgba(0,0,0,.3),inset 0 .5px 0 rgba(255,255,255,.25)}
+.primary:hover{background:#2a93ff}
+:focus-visible{outline:2px solid rgba(10,132,255,.8);outline-offset:1px}
+.seg{background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.06);border-radius:10px;padding:2px;gap:1px}
+.seg button{border-radius:8px;min-height:24px;font-size:12px;color:var(--mu);box-shadow:none;background:transparent}
+.seg button:hover{background:rgba(255,255,255,.06);color:var(--ink)}
+.seg button.on{background:rgba(255,255,255,.18);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35),inset 0 .5px 0 rgba(255,255,255,.15)}
+#placeBtn.on{background:var(--blue);color:#fff}
+.grid3 button.on,.grid4 button.on,.grid5 button.on{box-shadow:0 0 0 2px var(--blue),0 0 0 4px rgba(10,132,255,.25)}
+.algos button{background:rgba(0,0,0,.25);border-radius:9px}
+.algos canvas{border-radius:6px}
+.presets button{border-radius:12px;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
+.presets button span{font-weight:600;font-size:10.5px;padding:14px 7px 5px;background:linear-gradient(transparent,rgba(0,0,0,.78))}
+select,.txt{background:var(--fill);border-radius:8px;min-height:28px;font-size:12px;color:var(--ink);box-shadow:inset 0 .5px 0 rgba(255,255,255,.06)}
+select option,select optgroup{background:#2b2b2f;color:#fff}
+.colors label{background:var(--fill);border-radius:8px;min-height:30px}
+input[type=color]::-webkit-color-swatch{border:.5px solid rgba(255,255,255,.25);border-radius:999px}
+input[type=color]{width:22px;height:22px}
+.num{color:var(--ink);font-family:"SF Mono",ui-monospace,"Geist Mono",Consolas,monospace;font-size:11.5px}
+.num:hover,.num:focus{background:var(--fill2)}
+.sl{min-height:28px}
+.sl label{font-size:12px;color:var(--ink)}
+.sl .lab span{color:var(--mu)}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(var(--blue),var(--blue)) 0/var(--p) 100% no-repeat,rgba(255,255,255,.14)}
+input[type=range]::-webkit-slider-thumb{width:20px;height:14px;border-radius:999px;margin-top:-5px;background:#f2f2f7;box-shadow:0 1px 4px rgba(0,0,0,.5),0 0 0 .5px rgba(0,0,0,.2)}
+input[type=range]:active::-webkit-slider-thumb{background:#fff;transform:scale(1.08)}
+input[type=range]::-moz-range-track{background:rgba(255,255,255,.14)}
+input[type=range]::-moz-range-thumb{width:20px;height:14px;border-radius:999px;background:#f2f2f7}
+.chk{font-size:12px}
+.chk input{width:30px;height:18px;background:rgba(255,255,255,.16)}
+.chk input::before{width:14px;height:14px;box-shadow:0 1px 3px rgba(0,0,0,.45)}
+.chk input:checked{background:var(--blue)}
+.chk input:checked::before{transform:translateX(12px)}
+.note,.sizeInfo,.kbd{color:var(--mu2);font-size:11.5px}
+.srcbox{background:rgba(0,0,0,.3);border-radius:12px;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.06)}
+/* stage: seamless canvas area */
+.stage{background:transparent;border:0;border-radius:20px}
+.view{box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 .5px rgba(255,255,255,.06)}
+.view.alpha{background:repeating-conic-gradient(#2a2a2e 0 25%,#1f1f22 0 50%) 0 0/16px 16px}
+/* toolbar: glass capsules */
+.bar{top:12px;left:12px;right:12px;gap:8px}
+.bar button{min-height:30px;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.bar .grp{background:var(--panel);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4),var(--hl);padding:2px}
+.bar .grp button{border-radius:999px;min-width:30px;padding:0 11px;color:var(--ink)}
+.bar .grp button:hover{background:rgba(255,255,255,.08)}
+.bar .grp button.on{background:rgba(255,255,255,.16);color:#fff}
+.bar .cta{background:var(--blue);color:#fff;border-radius:999px;padding:0 16px;box-shadow:0 6px 18px rgba(10,132,255,.35),inset 0 .5px 0 rgba(255,255,255,.25)}
+.bar .cta:hover{background:#2a93ff}
+.stat{background:var(--panel);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);border-radius:999px;padding:4px 11px;bottom:12px;left:14px;color:var(--mu);font-size:11px;font-variant-numeric:tabular-nums;box-shadow:var(--hl)}
+.toast{background:rgba(44,44,48,.82);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);border-radius:999px;padding:8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45),var(--hl)}
+.splitline::after{border-radius:999px}
+/* layers */
+.lyr{border-radius:9px;padding:4px 6px;font-size:12px}
+.lyr:hover{background:rgba(255,255,255,.05)}
+.lyr.on{background:rgba(10,132,255,.22);box-shadow:none}
+.lyr canvas{border-radius:5px;box-shadow:0 0 0 .5px rgba(255,255,255,.1)}
+.layRow,.afRow{color:var(--mu)}
+/* placement */
+.place{border-color:var(--blue);box-shadow:0 0 0 .5px rgba(0,0,0,.5)}
+.place i{border-radius:50%;width:11px;height:11px;border:1.5px solid var(--blue);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.place span{background:var(--blue);border-radius:999px;padding:2px 8px}
+/* dialogs: macOS sheet */
+.modal{background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.modal>div{background:rgba(40,40,44,.86);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),var(--hl)}
+.szGrid input,.szGrid select,.szL select{background:var(--fill);border:0;border-radius:8px;box-shadow:inset 0 .5px 0 rgba(255,255,255,.06)}
+@media(max-width:980px){.app{padding:8px;gap:8px}aside{border-radius:16px}.stage{border-radius:16px;background:#0e0e10}}
 </style>
 </head>
 <body>
