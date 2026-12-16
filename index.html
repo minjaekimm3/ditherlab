@@ -631,15 +631,23 @@ function pyrPick(el,ew,eh,dw,dh){if(isVideo&&el===src)return{c:el,w:ew,h:eh};let
  const tw=Math.max(1,Math.abs(dw)),th=Math.max(1,Math.abs(dh));let i=0;
  for(;;){const L=P[i];if(L.w/2<tw||L.h/2<th||L.w<8||L.h<8)return L;
   if(!P[i+1]){const nw=Math.ceil(L.w/2),nh=Math.ceil(L.h/2),c=document.createElement('canvas');c.width=nw;c.height=nh;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,nw,nh);P[i+1]={c,w:nw,h:nh}}i++}}
-function grab(w,h,cutEl){const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h;const PB=pyrPick(cutEl||src,sw,sh,dw,dh),el=PB.c,ew=PB.w,eh=PB.h;
+function grab(w,h,cutEl,raw){const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h;const PB=pyrPick(cutEl||src,sw,sh,dw,dh),el=PB.c,ew=PB.w,eh=PB.h;
  tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;drawR(tctx,el,0,0,ew,eh,dx,dy,dw,dh,PL.rot);
  for(const l of EX){if(!l.vis||l.op<=0)continue;const q=placeFr(l,h/w,l.w,l.h);tctx.globalAlpha=l.op;tctx.globalCompositeOperation=l.bl;const M=pyrPick(l.mid,l.mid.width,l.mid.height,q.fw*w,q.fh*h);drawR(tctx,M.c,0,0,M.w,M.h,q.fx*w,q.fy*h,q.fw*w,q.fh*h,l.rot||0)}
  tctx.globalAlpha=1;tctx.globalCompositeOperation='source-over';
+ if(raw)return tctx.getImageData(0,0,w,h);
  const d=tctx.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n);
  for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255}
  let A=null;if(cutEl||pl){A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=d[i*4+3]/255}return{w,h,R,G,B,A}}
-const rawC=new Map(),cache={clear:()=>rawC.clear()};
-function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=w+'x'+h+'|'+tg+'|'+(placed(PL)?[PL.hr,PL.is,PL.ix,PL.iy,PL.rot].join(',')+'|'+exSig():'');if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=grab(w,h,tg?cutC:null);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
+let compGen=0,RW=0,RH=0;const compM=new Map();
+function rawFromComp(w,h,tg){const cutEl=tg?cutC:null;if(isVideo||!RW||w>=RW&&h>=RH)return grab(w,h,cutEl);
+ const ck=[compGen,srcId,RW,RH,tg,PL.hr,PL.is,PL.ix,PL.iy,PL.rot,exSig()].join('|');let P=compM.get(ck);
+ if(!P){const id=grab(RW,RH,cutEl,true),c=document.createElement('canvas');c.width=RW;c.height=RH;c.getContext('2d',{willReadFrequently:true}).putImageData(id,0,0);P=[{c,w:RW,h:RH}];compM.set(ck,P);if(compM.size>3)compM.delete(compM.keys().next().value)}
+ let i=0,L;for(;;){L=P[i];if(L.w/2<w||L.h/2<h||L.w<8||L.h<8)break;if(!P[i+1]){const nw=Math.ceil(L.w/2),nh=Math.ceil(L.h/2),c=document.createElement('canvas');c.width=nw;c.height=nh;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,nw,nh);P[i+1]={c,w:nw,h:nh}}i++}
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,L.w,L.h,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n),A=(cutEl||placed(PL))?new Float32Array(n):null;for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255;if(A)A[i]=d[i*4+3]/255}return{w,h,R,G,B,A}}
+const rawC=new Map(),cache={clear:()=>{rawC.clear();compM.clear();compGen++}};
+function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=RW+'/'+RH+'|'+w+'x'+h+'|'+tg+'|'+(placed(PL)?[PL.hr,PL.is,PL.ix,PL.iy,PL.rot].join(',')+'|'+exSig():'');if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=rawFromComp(w,h,tg);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
 /* ---------- background removal (mask) ---------- */
 let mask=null,maskId=-1,cutOn=false,cutKind='',cutBuilt=0,bgLib=null,ctT=0;
 const cutC=document.createElement('canvas'),am=document.createElement('canvas');
@@ -789,7 +797,7 @@ function grainTone(a,w,h,s,c,N){const len=s.mlen/c;let L=a;
 function effColor(s){return s.color=='cmyk'&&s.mode!='halftone'?'rgb':s.color}
 function aspH(s,W){return Math.max(1,Math.round(W*(s.hr>0?s.hr:sh/sw)))}
 function render(s,k,cv,svg){
- PL={hr:s.hr||0,is:s.is||1,ix:s.ix||0,iy:s.iy||0,rot:s.rot||0};const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
+ PL={hr:s.hr||0,is:s.is||1,ix:s.ix||0,iy:s.iy||0,rot:s.rot||0};const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};RW=W;RH=H0;
  const mono=s.mode=='dither'&&col=='mono',tA=tActive(s);let mA=null,mgw=0,mgh=0,mcell=1;
  if(s.mode=='ascii')return renderAscii(s,k,cv,svg,W,H0,col,amt);
  let W2=W,H=H0;
@@ -890,7 +898,7 @@ const out=$('out'),orig=$('orig'),view=$('view'),vp=$('vp');
 let showFx=true,split=false,splitPos=.5,lastInfo={};
 let pf=1,lastFull=0,lastInput=0,fullT=0;
 function prevS(p,f){const q={...p,width:p.width*f,blur:p.blur*f,mlen:p.mlen*f,nstr:p.nstr*f,bloomr:Math.max(2,p.bloomr*f)};for(const k of['cell','hstep','sstep','lstep','gcell'])q[k]=Math.max(k=='hstep'?3:1,p[k]*f);return q}
-function draw(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastInput<250&&lastFull>24,f=busy?[1,.7,.5,.35,.25].find(v=>v*v*lastFull<=26)||.25:1;
+function drawSync(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastInput<250&&lastFull>24,f=busy?[1,.7,.5,.35,.25].find(v=>v*v*lastFull<=26)||.25:1;
  const r=render(f<.95?prevS(S,f):S,1,out,false);lastInfo=r.info;
  if(f<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=performance.now()-t}
  if(S.mode!='ascii')lastText='';
@@ -899,6 +907,49 @@ function draw(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastIn
  $('stat').textContent=pf<1?`미리보기 ${Math.round(pf*100)}% · 손을 떼면 원본 해상도로 그려요`:`${out.width}×${out.height}px · ${r.info.grid||''} · ${Math.round(performance.now()-t)}ms`;
  if(effColor(S)=='auto'&&r.info.pal)showAutoSw(r.info.pal);
  if(gifRec)gifGrab()}
+/* ---------- render worker: effects are computed off the main thread so the UI never freezes ---------- */
+let wk=null,wkBusy=false,wkPend=false,wkReq=0,wkSent='',wkF=1,compVer=0;
+(function(){try{if(typeof OffscreenCanvas=='undefined'||typeof Worker=='undefined'||/[?&]nowk/.test(location.search))return;
+ const T=[...document.scripts].map(x=>x.textContent).find(t=>t.includes('/* ---------- main loop'));if(!T)return;
+ const cut=(a,b)=>{const i=T.indexOf(a),j=T.indexOf(b,i);if(i<0||j<0)throw Error('slice '+a);return T.slice(i,j)};
+ const aa=(T.match(/function applyAlpha\([\s\S]*?x\.restore\(\)\}/)||[''])[0];if(!aa)return;
+ const code=`self.document={createElement:()=>new OffscreenCanvas(1,1),fonts:null};
+let PL={hr:0,is:1,ix:0,iy:0,rot:0},RW=0,RH=0,sw=1,sh=1,srcId=0,isVideo=false,TA=false,HASA=false,CP=null;
+const cutTag=()=>0,tActive=()=>TA,am=new OffscreenCanvas(1,1),small=new OffscreenCanvas(1,1),OC=new OffscreenCanvas(1,1),rawW=new Map();
+${cut('const clamp=','/* ---------- threshold matrices')}
+${cut('/* ---------- threshold matrices','/* ---------- state')}
+${cut('/* ---------- preprocessing','/* ---------- main loop')}
+${aa}
+function wpick(tw,th){let i=0;for(;;){const L=CP[i];if(L.w/2<tw||L.h/2<th||L.w<8||L.h<8)return L;if(!CP[i+1]){const nw=Math.ceil(L.w/2),nh=Math.ceil(L.h/2),c=new OffscreenCanvas(nw,nh),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,nw,nh);CP[i+1]={c,w:nw,h:nh}}i++}}
+function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const key=w+'x'+h;if(rawW.has(key))return rawW.get(key);const L=wpick(w,h),c=new OffscreenCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,L.w,L.h,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n),A=HASA?new Float32Array(n):null;for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255;if(A)A[i]=d[i*4+3]/255}
+ const r={w,h,R,G,B,A,tg:0};rawW.set(key,r);let big=0;for(const v of rawW.values())if(v.w*v.h>4e5)big++;while(rawW.size>8||big>2){const k0=rawW.keys().next().value,v0=rawW.get(k0);if(v0.w*v0.h>4e5)big--;rawW.delete(k0)}return r}
+onmessage=e=>{const m=e.data;
+ if(m.t=='comp'){const c=new OffscreenCanvas(m.w,m.h);c.getContext('2d',{willReadFrequently:true}).putImageData(new ImageData(new Uint8ClampedArray(m.buf),m.w,m.h),0,0);CP=[{c,w:m.w,h:m.h}];HASA=m.hasA;sw=m.sw;sh=m.sh;srcId=m.ver;rawW.clear();return}
+ if(m.t=='r'){TA=m.tA;const t0=performance.now();try{const r=render(m.p,1,OC,false)||{},info=r.info||{},bmp=OC.transferToImageBitmap();postMessage({id:m.id,bmp,info:{grid:info.grid,pal:info.pal},ms:performance.now()-t0},[bmp])}catch(err){postMessage({id:m.id,err:String(err&&err.stack||err)})}}};`;
+ wk=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
+ wk.onerror=e=>{console.warn('render worker off:',e.message);try{wk.terminate()}catch(_){}wk=null;wkBusy=false;dirty()};
+ wk.onmessage=onWk}catch(e){console.warn('render worker unavailable:',e);wk=null}})();
+const useWk=()=>wk&&S.mode!='ascii'&&!isVideo&&!gifRec&&!rec;
+function draw(){if(useWk())return drawW();drawSync()}
+function drawW(){if(wkBusy){wkPend=true;return}
+ const t=performance.now(),busy=t-lastInput<250&&lastFull>24,f=busy?[1,.7,.5,.35,.25].find(v=>v*v*lastFull<=26)||.25:1;
+ PL={hr:S.hr||0,is:S.is||1,ix:S.ix||0,iy:S.iy||0,rot:S.rot||0};
+ const W=Math.max(16,Math.round(S.width)),H0=aspH(S,W),tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();
+ const ck=[compGen,srcId,W,H0,tg,PL.hr,PL.is,PL.ix,PL.iy,PL.rot,exSig()].join('|');
+ if(ck!==wkSent){const id=grab(W,H0,tg?cutC:null,true);wk.postMessage({t:'comp',w:W,h:H0,buf:id.data.buffer,hasA:!!(tg||placed(PL)),sw,sh,ver:++compVer},[id.data.buffer]);wkSent=ck}
+ wkF=f;wkBusy=true;wk.postMessage({t:'r',id:++wkReq,p:f<.95?prevS(S,f):{...S},tA:tActive(S)})}
+function onWk(e){const m=e.data;wkBusy=false;document.documentElement.dataset.wk=m.err?'off':'on';
+ if(m.err){console.warn('render worker failed, using main thread:',m.err);try{wk.terminate()}catch(_){}wk=null;dirty();return}
+ if(useWk()){if(out.width!=m.bmp.width)out.width=m.bmp.width;if(out.height!=m.bmp.height)out.height=m.bmp.height;const x=out.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,out.width,out.height);x.drawImage(m.bmp,0,0);lastInfo=m.info||{};
+  if(wkF<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=m.ms}
+  lastText='';
+  if(!showFx||split){if(orig.width!=out.width)orig.width=out.width;if(orig.height!=out.height)orig.height=out.height;orig.getContext('2d').drawImage(src,0,0,out.width,out.height)}
+  layout();
+  $('stat').textContent=pf<1?`미리보기 ${Math.round(pf*100)}% · 손을 떼면 원본 해상도로 그려요`:`${out.width}×${out.height}px · ${lastInfo.grid||''} · ${Math.round(m.ms)}ms`;
+  if(effColor(S)=='auto'&&lastInfo.pal)showAutoSw(lastInfo.pal)}
+ try{m.bmp.close()}catch(_){}
+ if(wkPend){wkPend=false;dirty()}}
 function dirty(){need=true;if(!looping){looping=true;requestAnimationFrame(frame)}}
 let looping=false;
 function frame(){if(src&&(need||(isVideo&&!vid.paused))){need=false;try{draw()}catch(e){console.error(e);$('stat').textContent='렌더 오류: '+e.message}}if(need||isVideo&&!vid.paused||rec||gifRec)requestAnimationFrame(frame);else looping=false}
