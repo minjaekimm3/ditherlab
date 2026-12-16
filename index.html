@@ -909,7 +909,7 @@ const out=$('out'),orig=$('orig'),view=$('view'),vp=$('vp');
 let showFx=true,split=false,splitPos=.5,lastInfo={};
 let pf=1,lastFull=0,lastInput=0,fullT=0;
 function prevS(p,f){const q={...p,width:p.width*f,blur:p.blur*f,mlen:p.mlen*f,nstr:p.nstr*f,bloomr:Math.max(2,p.bloomr*f)};for(const k of['cell','hstep','sstep','lstep','gcell'])q[k]=Math.max(k=='hstep'?3:1,p[k]*f);return q}
-function drawSync(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastInput<250&&lastFull>24,f=busy?[1,.7,.5,.35,.25].find(v=>v*v*lastFull<=26)||.25:1;
+function drawSync(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-lastInput<250&&lastFull>14,f=busy?PF_STEPS.find(v=>v*v*lastFull<=14)||.08:1;
  const r=render(f<.95?prevS(S,f):S,1,out,false);lastInfo=r.info;
  if(f<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=performance.now()-t}
  if(S.mode!='ascii')lastText='';
@@ -919,6 +919,7 @@ function drawSync(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-la
  if(effColor(S)=='auto'&&r.info.pal)showAutoSw(r.info.pal);
  if(gifRec)gifGrab()}
 /* ---------- render worker: effects are computed off the main thread so the UI never freezes ---------- */
+const PF_STEPS=[1,.7,.5,.35,.25,.18,.12,.08];let pvK=0;
 let wk=null,wkBusy=false,wkPend=false,wkReq=0,wkSent='',wkF=1,compVer=0;
 (function(){try{if(typeof OffscreenCanvas=='undefined'||typeof Worker=='undefined'||/[?&]nowk/.test(location.search))return;
  const T=[...document.scripts].map(x=>x.textContent).find(t=>t.includes('/* ---------- main loop'));if(!T)return;
@@ -944,16 +945,16 @@ onmessage=e=>{const m=e.data;
 const useWk=()=>wk&&S.mode!='ascii'&&!isVideo&&!gifRec&&!rec;
 function draw(){if(useWk())return drawW();drawSync()}
 function drawW(){if(wkBusy){wkPend=true;return}
- const t=performance.now(),busy=t-lastInput<250&&lastFull>24,f=busy?[1,.7,.5,.35,.25].find(v=>v*v*lastFull<=26)||.25:1;
+ const t=performance.now(),busy=t-lastInput<250&&lastFull>14,f=busy?PF_STEPS.find(v=>v*v*(pvK||lastFull)<=(pvK?20:14))||.08:1;
  PL={hr:S.hr||0,is:S.is||1,ix:S.ix||0,iy:S.iy||0,rot:S.rot||0};
- const W=Math.max(16,Math.round(S.width)),H0=aspH(S,W),tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();
+ const WF=Math.max(16,Math.round(S.width)),W=f<.95?Math.max(16,Math.round(WF*f)):WF,H0=aspH(S,W),tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();
  const ck=[compGen,srcId,W,H0,tg,PL.hr,PL.is,PL.ix,PL.iy,PL.rot,exSig()].join('|');
  if(ck!==wkSent){const id=grab(W,H0,tg?cutC:null,true);wk.postMessage({t:'comp',w:W,h:H0,buf:id.data.buffer,hasA:!!(tg||placed(PL)),sw,sh,ver:++compVer},[id.data.buffer]);wkSent=ck}
  wkF=f;wkBusy=true;wk.postMessage({t:'r',id:++wkReq,p:f<.95?prevS(S,f):{...S},tA:tActive(S)})}
 function onWk(e){const m=e.data;wkBusy=false;document.documentElement.dataset.wk=m.err?'off':'on';
  if(m.err){console.warn('render worker failed, using main thread:',m.err);try{wk.terminate()}catch(_){}wk=null;dirty();return}
  if(useWk()){if(out.width!=m.bmp.width)out.width=m.bmp.width;if(out.height!=m.bmp.height)out.height=m.bmp.height;const x=out.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,out.width,out.height);x.drawImage(m.bmp,0,0);lastInfo=m.info||{};
-  if(wkF<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=m.ms}
+  if(wkF<.95){const k=m.ms/(wkF*wkF);pvK=pvK?pvK*.5+k*.5:k;pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=m.ms;if(!pvK||pvK>m.ms*1.5)pvK=0}
   lastText='';
   if(!showFx||split){if(orig.width!=out.width)orig.width=out.width;if(orig.height!=out.height)orig.height=out.height;drawOrig()}
   layout();
