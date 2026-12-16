@@ -531,10 +531,15 @@ function placeFr(p,a,lw=sw,lh=sh){/* a = canvas h/w ; image rect as fractions of
 const exSig=()=>EX.map(l=>[l.id,l.ver||0,l.is,l.ix,l.iy,l.rot||0,l.op,l.bl,l.vis?1:0].join(',')).join(';');
 function layBuild(l){let el=l.img;if(l.cutOn&&l.mask){const c=document.createElement('canvas');c.width=l.w;c.height=l.h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.drawImage(l.mask,0,0,l.w,l.h);x.globalCompositeOperation=l.cutInv?'source-out':'source-in';x.drawImage(l.img,0,0,l.w,l.h);el=c}
  l.mid=smallOf(el,l.w,l.h,3000);l.small=smallOf(el,l.w,l.h,1200);l.ver=(l.ver||0)+1}
-function grab(w,h,cutEl){let el=cutEl||src,ew=sw,eh=sh,k=0;const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h,tw=Math.max(1,Math.min(w*4,dw)),th=Math.max(1,Math.min(h*4,dh));
- while(ew>tw*2&&eh>th*2){const c=hc[k=1-k],nw=Math.max(tw|0,Math.ceil(ew/2)),nh=Math.max(th|0,Math.ceil(eh/2));c.width=nw;c.height=nh;c.getContext('2d').drawImage(el,0,0,ew,eh,0,0,nw,nh);el=c;ew=nw;eh=nh}
+/* mip pyramid: reuse pre-halved copies instead of re-shrinking big images every frame */
+const PYR=new WeakMap();
+function pyrPick(el,ew,eh,dw,dh){if(isVideo&&el===src)return{c:el,w:ew,h:eh};let P=PYR.get(el);if(!P||P[0].w!=ew||P[0].h!=eh){P=[{c:el,w:ew,h:eh}];PYR.set(el,P)}
+ const tw=Math.max(1,Math.abs(dw)),th=Math.max(1,Math.abs(dh));let i=0;
+ for(;;){const L=P[i];if(L.w/2<tw||L.h/2<th||L.w<8||L.h<8)return L;
+  if(!P[i+1]){const nw=Math.ceil(L.w/2),nh=Math.ceil(L.h/2),c=document.createElement('canvas');c.width=nw;c.height=nh;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(L.c,0,0,nw,nh);P[i+1]={c,w:nw,h:nh}}i++}}
+function grab(w,h,cutEl){const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h;const PB=pyrPick(cutEl||src,sw,sh,dw,dh),el=PB.c,ew=PB.w,eh=PB.h;
  tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;drawR(tctx,el,0,0,ew,eh,dx,dy,dw,dh,PL.rot);
- for(const l of EX){if(!l.vis||l.op<=0)continue;const q=placeFr(l,h/w,l.w,l.h);tctx.globalAlpha=l.op;tctx.globalCompositeOperation=l.bl;drawR(tctx,l.mid,0,0,l.mid.width,l.mid.height,q.fx*w,q.fy*h,q.fw*w,q.fh*h,l.rot||0)}
+ for(const l of EX){if(!l.vis||l.op<=0)continue;const q=placeFr(l,h/w,l.w,l.h);tctx.globalAlpha=l.op;tctx.globalCompositeOperation=l.bl;const M=pyrPick(l.mid,l.mid.width,l.mid.height,q.fw*w,q.fh*h);drawR(tctx,M.c,0,0,M.w,M.h,q.fx*w,q.fy*h,q.fw*w,q.fh*h,l.rot||0)}
  tctx.globalAlpha=1;tctx.globalCompositeOperation='source-over';
  const d=tctx.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n);
  for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255}
@@ -547,7 +552,7 @@ const cutC=document.createElement('canvas'),am=document.createElement('canvas');
 const cutTag=()=>cutOn&&mask&&maskId==srcId&&!isVideo?(S.cutInv?2:1):0;
 const tActive=s=>!!(s.cutT&&(cutTag()||EX.some(l=>l.cutOn&&l.mask)||s.hr>0||s.is!=1||s.ix||s.iy||s.rot||EX.length));
 function cutTgt(){try{return AL&&EX[AL-1]?EX[AL-1]:null}catch(e){return null}}
-function buildCut(){const tg=cutTag();if(!tg)return;cutC.width=sw;cutC.height=sh;const x=cutC.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,sw,sh);
+function buildCut(){const tg=cutTag();if(!tg)return;PYR.delete(cutC);cutC.width=sw;cutC.height=sh;const x=cutC.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,sw,sh);
  x.imageSmoothingEnabled=true;x.drawImage(mask,0,0,sw,sh);x.globalCompositeOperation=tg==2?'source-out':'source-in';x.drawImage(src,0,0,sw,sh);x.globalCompositeOperation='source-over';cutBuilt=tg}
 function applyAlpha(x,A,gw,gh,dw,dh,crisp){if(!A)return;am.width=gw;am.height=gh;const ac=am.getContext('2d'),im=ac.createImageData(gw,gh);
  for(let i=0;i<gw*gh;i++)im.data[i*4+3]=A[i]<.5?0:255;ac.putImageData(im,0,0);x.save();x.globalCompositeOperation='destination-in';x.imageSmoothingEnabled=!crisp;x.drawImage(am,0,0,dw,dh);x.restore()}
@@ -763,6 +768,10 @@ function asciiGrid(s,W,H0,col,amt){const cols=Math.round(s.cols),cw=W/cols,chh=c
  if(s.border){const top='┌'+'─'.repeat(cols)+'┐',bot='└'+'─'.repeat(cols)+'┘';for(let y=0;y<rows;y++){lines[y]='│'+lines[y]+'│';cols2[y].unshift(s.ink);cols2[y].push(s.ink)}
   lines.unshift(top);lines.push(bot);cols2.unshift(Array(cols+2).fill(s.ink));cols2.push(Array(cols+2).fill(s.ink))}
  return{lines,colors:cols2,cw,chh,cols:lines[0].length,rows:lines.length,pal}}
+const asciiG=document.createElement('canvas'),asciiC=document.createElement('canvas');let atlasK='',atlas=null;
+function glyphAtlas(lines,fz){const set=new Set();for(const l of lines)for(const c of l)if(c!=' ')set.add(c);const chars=[...set].sort().join(''),ready=document.fonts?document.fonts.check(`12px ${MONO}`):true,key=fz.toFixed(2)+'|'+chars+'|'+ready;
+ if(key===atlasK)return atlas;const aw=Math.ceil(fz*1.4)+2,ah=Math.ceil(fz*1.5)+2,c=document.createElement('canvas'),arr=[...chars];c.width=Math.max(1,aw*arr.length);c.height=ah;const x=c.getContext('2d');x.font=`${fz}px ${MONO}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+ const idx=new Map();arr.forEach((ch,j)=>{idx.set(ch,j);x.fillText(ch,j*aw+aw/2,ah/2)});atlasK=key;atlas={c,aw,ah,idx};return atlas}
 function renderAscii(s,k,cv,svg,W,H0,col,amt){const g=asciiGrid(s,W,H0,col,amt),Wt=g.cols*g.cw,Ht=g.rows*g.chh,fs=g.chh*.92;
  const info={grid:`${g.cols}×${g.rows} 글자`,pal:g.pal};lastText=g.lines.join('\n');
  if(svg){let t='';for(let y=0;y<g.rows;y++){const cy=((y+.55)*g.chh*k).toFixed(2);
@@ -771,8 +780,15 @@ function renderAscii(s,k,cv,svg,W,H0,col,amt){const g=asciiGrid(s,W,H0,col,amt),
   const svgS=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wt*k)}" height="${Math.round(Ht*k)}" viewBox="0 0 ${Math.round(Wt*k)} ${Math.round(Ht*k)}">${tActive(s)?'':`<rect width="100%" height="100%" fill="${s.paper}"/>`}<g font-family='${MONO.replace(/'/g,'')}' font-size="${(fs*k).toFixed(2)}" fill="${s.ink}" text-anchor="middle" dominant-baseline="middle">${t}</g></svg>`;
   return{svg:svgS,info}}
  const w=Math.round(Wt*k),h=Math.round(Ht*k);if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h;const x=cv.getContext('2d');if(tActive(s))x.clearRect(0,0,w,h);else{x.fillStyle=s.paper;x.fillRect(0,0,w,h)}
- x.font=`${fs*k}px ${MONO}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=s.ink;let last=s.ink;
- for(let y=0;y<g.rows;y++){const chs=[...g.lines[y]];for(let i=0;i<chs.length;i++){const c=chs[i];if(c==' ')continue;const fc=g.colors[y][i];if(fc!=last){x.fillStyle=fc;last=fc}x.fillText(c,(i+.5)*g.cw*k,(y+.55)*g.chh*k)}}
+ /* fast path: glyph atlas stamped with drawImage, then tinted in one pass (instead of thousands of fillText calls) */
+ const cwk=g.cw*k,chk=g.chh*k,fz=fs*k,A=glyphAtlas(g.lines,fz),G=asciiG;G.width=w;G.height=h;const gx=G.getContext('2d');gx.imageSmoothingEnabled=true;
+ for(let y=0;y<g.rows;y++){const chs=[...g.lines[y]],cy=Math.round((y+.55)*chk-A.ah/2);for(let i=0;i<chs.length;i++){const c=chs[i];if(c==' ')continue;const j=A.idx.get(c);if(j==null)continue;gx.drawImage(A.c,j*A.aw,0,A.aw,A.ah,Math.round((i+.5)*cwk-A.aw/2),cy,A.aw,A.ah)}}
+ gx.globalCompositeOperation='source-in';
+ if(col=='mono'){gx.fillStyle=s.ink;gx.fillRect(0,0,w,h)}
+ else{const C=asciiC;C.width=g.cols;C.height=g.rows;const cx=C.getContext('2d'),id=cx.createImageData(g.cols,g.rows),d=id.data;
+  for(let y=0;y<g.rows;y++)for(let i=0;i<g.cols;i++){const hx=g.colors[y][i]||s.ink,o=(y*g.cols+i)*4,v=parseInt(hx.slice(1,7),16);d[o]=v>>16&255;d[o+1]=v>>8&255;d[o+2]=v&255;d[o+3]=255}
+  cx.putImageData(id,0,0);gx.imageSmoothingEnabled=false;gx.drawImage(C,0,0,g.cols*cwk,g.rows*chk)}
+ gx.globalCompositeOperation='source-over';x.drawImage(G,0,0);
  if(!tActive(s))return{info}}
 
 /* ---------- main loop ---------- */
