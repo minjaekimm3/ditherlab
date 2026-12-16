@@ -108,6 +108,7 @@ input[type=color]::-moz-color-swatch{border:.5px solid var(--sep);border-radius:
 .place{position:absolute;left:0;top:0;border:1px solid #0a84ff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:move;z-index:3;touch-action:none}
 .place i{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #0a84ff;border-radius:2px;box-sizing:border-box}
 .place i[data-h=nw]{left:-6px;top:-6px;cursor:nwse-resize}.place i[data-h=se]{right:-6px;bottom:-6px;cursor:nwse-resize}
+.place i[data-h=rot]{left:50%;top:-30px;margin-left:-6px;width:12px;height:12px;border-radius:50%;cursor:grab}.place i[data-h=rot]:after{content:'';position:absolute;left:4px;top:10px;width:1px;height:18px;background:#0a84ff}
 .place i[data-h=ne]{right:-6px;top:-6px;cursor:nesw-resize}.place i[data-h=sw]{left:-6px;bottom:-6px;cursor:nesw-resize}
 .place span{position:absolute;left:0;top:-24px;font-size:11px;background:#0a84ff;color:#fff;padding:2px 6px;border-radius:4px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 .lyr{display:grid;grid-template-columns:40px 1fr auto;gap:8px;align-items:center;padding:4px 6px;border-radius:7px;cursor:pointer;font-size:12px;user-select:none}
@@ -116,7 +117,7 @@ input[type=color]::-moz-color-swatch{border:.5px solid var(--sep);border-radius:
 .lyr .eye{width:22px;height:22px;padding:0;margin:0;border:0;background:none;color:inherit;font-size:11px;opacity:.85}.lyr .eye.off{opacity:.35}
 #layList{display:flex;flex-direction:column;gap:2px;max-height:190px;overflow:auto;margin-bottom:6px}
 .layBtns{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr;gap:4px}.layBtns>*{margin:0}
-.layRow{display:grid;grid-template-columns:52px 1fr 38px;gap:8px;align-items:center;font-size:12px;margin-top:8px}.layRow select{grid-column:span 2}.layRow b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.layRow{display:grid;grid-template-columns:52px 1fr 44px;gap:8px;align-items:center;font-size:12px;margin-top:8px}.layRow select{grid-column:2/4}.rotNum{width:44px;padding:2px 4px;font-size:12px;text-align:right}.layRow select{grid-column:span 2}.layRow b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
 .placeRow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}.placeRow button{margin:0;padding:0 4px}#placeBtn.on{background:var(--acc,#0a84ff);color:#fff}
 .sizeRow{display:flex;gap:6px;align-items:center}.sizeRow .seg{flex:1}.sizeRow>button{flex:none;width:auto;padding:0 10px;margin:0}
 .sizeInfo{font-size:11.5px;color:var(--mut,#888);margin:6px 2px 2px;font-variant-numeric:tabular-nums}
@@ -190,8 +191,9 @@ details:not([open]){padding-bottom:14px}
    <div class="layBtns"><label class="btn" for="layFile" title="사진을 레이어로 추가 (여러 장 가능 · 이 칸에 끌어다 놓기·Shift+놓기도 돼요)">+ 사진</label><button id="layUp" title="위로" aria-label="위로">↑</button><button id="layDn" title="아래로" aria-label="아래로">↓</button><button id="layDel" title="레이어 삭제 (Delete)">삭제</button></div>
    <input type="file" id="layFile" accept="image/*" multiple hidden>
    <div id="layOpts" hidden>
-    <div class="layRow"><span>불투명도</span><input type="range" id="layOp" min="0" max="100" step="1"><b id="layOpV"></b></div>
-    <div class="layRow"><span>혼합</span><select id="layBl"></select></div>
+    <div class="layRow" id="rowOp"><span>불투명도</span><input type="range" id="layOp" min="0" max="100" step="1"><b id="layOpV"></b></div>
+    <div class="layRow" id="rowBl"><span>합성</span><select id="layBl"></select></div>
+    <div class="layRow"><span>회전</span><input type="range" id="layRot" min="-180" max="180" step="1" title="더블클릭하면 0°"><input type="number" id="layRotV" min="-180" max="180" step="1" class="rotNum"></div>
    </div>
   </section>
   <section>
@@ -227,7 +229,7 @@ details:not([open]){padding-bottom:14px}
   <div class="viewport" id="vp">
    <div class="view" id="view"><canvas id="out" width="10" height="10"></canvas><canvas id="orig" width="10" height="10"></canvas><canvas id="ghost" width="10" height="10" hidden></canvas></div>
    <div class="splitline" id="splitline" title="끌어서 비교 위치 조절"></div>
-   <div class="place" id="place" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span id="placeTag"></span></div>
+   <div class="place" id="place" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="rot" title="끌어서 회전 (Shift: 15° 단위)"></i><span id="placeTag"></span></div>
   </div>
   <div class="bar">
    <div class="grp"><button id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button><button id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button></div>
@@ -419,7 +421,7 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
  gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,
- fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,ctol:.16,cutT:false,cutInv:false,afit:'fit',snap:true};
+ fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,rot:0,ctol:.16,cutT:false,cutInv:false,afit:'fit',snap:true};
 const pct={u:100,sf:'%'};
 const SL={
  ctol:{g:'gCut',l:'허용 오차',t:'허용 오차 (배경색 지우기)',min:.02,max:.6,st:.01,...pct,on:()=>cutKind=='color'},
@@ -509,7 +511,7 @@ const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.plays
 const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d',{willReadFrequently:true});
 const hc=[document.createElement('canvas'),document.createElement('canvas')],small=document.createElement('canvas');
 
-function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0}src=el;sw=w||1;sh=h||1;isVideo=video;if(S.afit=='fill'&&typeof applyAF=='function')applyAF([0]);cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
+function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0;S.rot=0}src=el;sw=w||1;sh=h||1;isVideo=video;if(S.afit=='fill'&&typeof applyAF=='function')applyAF([0]);cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
  $('play').hidden=!video;$('vidEx').hidden=!video;$('play').textContent='일시정지';$('srcNote').textContent=note;
  drawThumb();thumbsSoon();dirty();if(typeof layUI=='function'){AL=Math.min(AL,EX.length);layUI()}}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -519,30 +521,31 @@ function openFile(f){if(!f)return;if(f.type=='application/json'||/\.json$/i.test
  if(f.type.startsWith('video')){vid.srcObject=null;vid.src=url;vid.onloadeddata=()=>{vid.onloadeddata=null;vid.play().catch(()=>{});setSource(vid,vid.videoWidth,vid.videoHeight,true,f.name)}}
  else{const im=new Image();im.onload=()=>setSource(im,im.naturalWidth,im.naturalHeight,false,f.name);im.onerror=()=>{$('srcNote').textContent='이 파일은 열 수 없어요'};im.src=url}}
 
-let PL={hr:0,is:1,ix:0,iy:0};
+let PL={hr:0,is:1,ix:0,iy:0,rot:0};
 /* layers: base = source (transform in S), EX = extra photo layers above it */
 const EX=[];let AL=0,lid=0;
 const lyT=i=>i?EX[i-1]:S, lyWH=i=>i?[EX[i-1].w,EX[i-1].h]:[sw,sh];
-const placed=p=>!!(p.hr>0||p.is!=1||p.ix||p.iy||EX.length);
+const placed=p=>!!(p.hr>0||p.is!=1||p.ix||p.iy||p.rot||EX.length);
+function drawR(x,el,sx,sy,sw0,sh0,dx,dy,dw,dh,rot){if(!rot){x.drawImage(el,sx,sy,sw0,sh0,dx,dy,dw,dh);return}x.save();x.translate(dx+dw/2,dy+dh/2);x.rotate(rot*Math.PI/180);x.drawImage(el,sx,sy,sw0,sh0,-dw/2,-dh/2,dw,dh);x.restore()}
 function placeFr(p,a,lw=sw,lh=sh){/* a = canvas h/w ; image rect as fractions of canvas */const fit=Math.min(1,a*lw/lh),fw=fit*p.is,fh=fw*lh/lw/a;return{fx:(1-fw)/2+p.ix,fy:(1-fh)/2+p.iy,fw,fh}}
-const exSig=()=>EX.map(l=>[l.id,l.ver||0,l.is,l.ix,l.iy,l.op,l.bl,l.vis?1:0].join(',')).join(';');
+const exSig=()=>EX.map(l=>[l.id,l.ver||0,l.is,l.ix,l.iy,l.rot||0,l.op,l.bl,l.vis?1:0].join(',')).join(';');
 function layBuild(l){let el=l.img;if(l.cutOn&&l.mask){const c=document.createElement('canvas');c.width=l.w;c.height=l.h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.drawImage(l.mask,0,0,l.w,l.h);x.globalCompositeOperation=l.cutInv?'source-out':'source-in';x.drawImage(l.img,0,0,l.w,l.h);el=c}
  l.mid=smallOf(el,l.w,l.h,3000);l.small=smallOf(el,l.w,l.h,1200);l.ver=(l.ver||0)+1}
 function grab(w,h,cutEl){let el=cutEl||src,ew=sw,eh=sh,k=0;const pl=placed(PL),r=pl?placeFr(PL,h/w):{fx:0,fy:0,fw:1,fh:1},dx=r.fx*w,dy=r.fy*h,dw=r.fw*w,dh=r.fh*h,tw=Math.max(1,Math.min(w*4,dw)),th=Math.max(1,Math.min(h*4,dh));
  while(ew>tw*2&&eh>th*2){const c=hc[k=1-k],nw=Math.max(tw|0,Math.ceil(ew/2)),nh=Math.max(th|0,Math.ceil(eh/2));c.width=nw;c.height=nh;c.getContext('2d').drawImage(el,0,0,ew,eh,0,0,nw,nh);el=c;ew=nw;eh=nh}
- tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;tctx.drawImage(el,0,0,ew,eh,dx,dy,dw,dh);
- for(const l of EX){if(!l.vis||l.op<=0)continue;const q=placeFr(l,h/w,l.w,l.h);tctx.globalAlpha=l.op;tctx.globalCompositeOperation=l.bl;tctx.drawImage(l.mid,q.fx*w,q.fy*h,q.fw*w,q.fh*h)}
+ tmp.width=w;tmp.height=h;tctx.imageSmoothingEnabled=true;tctx.imageSmoothingQuality='high';tctx.clearRect(0,0,w,h);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;drawR(tctx,el,0,0,ew,eh,dx,dy,dw,dh,PL.rot);
+ for(const l of EX){if(!l.vis||l.op<=0)continue;const q=placeFr(l,h/w,l.w,l.h);tctx.globalAlpha=l.op;tctx.globalCompositeOperation=l.bl;drawR(tctx,l.mid,0,0,l.mid.width,l.mid.height,q.fx*w,q.fy*h,q.fw*w,q.fh*h,l.rot||0)}
  tctx.globalAlpha=1;tctx.globalCompositeOperation='source-over';
  const d=tctx.getImageData(0,0,w,h).data,n=w*h,R=new Float32Array(n),G=new Float32Array(n),B=new Float32Array(n);
  for(let i=0;i<n;i++){R[i]=d[i*4]/255;G[i]=d[i*4+1]/255;B[i]=d[i*4+2]/255}
  let A=null;if(cutEl||pl){A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=d[i*4+3]/255}return{w,h,R,G,B,A}}
 const rawC=new Map(),cache={clear:()=>rawC.clear()};
-function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=w+'x'+h+'|'+tg+'|'+(placed(PL)?[PL.hr,PL.is,PL.ix,PL.iy].join(',')+'|'+exSig():'');if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=grab(w,h,tg?cutC:null);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
+function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=w+'x'+h+'|'+tg+'|'+(placed(PL)?[PL.hr,PL.is,PL.ix,PL.iy,PL.rot].join(',')+'|'+exSig():'');if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=grab(w,h,tg?cutC:null);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
 /* ---------- background removal (mask) ---------- */
 let mask=null,maskId=-1,cutOn=false,cutKind='',cutBuilt=0,bgLib=null,ctT=0;
 const cutC=document.createElement('canvas'),am=document.createElement('canvas');
 const cutTag=()=>cutOn&&mask&&maskId==srcId&&!isVideo?(S.cutInv?2:1):0;
-const tActive=s=>!!(s.cutT&&(cutTag()||EX.some(l=>l.cutOn&&l.mask)||s.hr>0||s.is!=1||s.ix||s.iy||EX.length));
+const tActive=s=>!!(s.cutT&&(cutTag()||EX.some(l=>l.cutOn&&l.mask)||s.hr>0||s.is!=1||s.ix||s.iy||s.rot||EX.length));
 function cutTgt(){try{return AL&&EX[AL-1]?EX[AL-1]:null}catch(e){return null}}
 function buildCut(){const tg=cutTag();if(!tg)return;cutC.width=sw;cutC.height=sh;const x=cutC.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,sw,sh);
  x.imageSmoothingEnabled=true;x.drawImage(mask,0,0,sw,sh);x.globalCompositeOperation=tg==2?'source-out':'source-in';x.drawImage(src,0,0,sw,sh);x.globalCompositeOperation='source-over';cutBuilt=tg}
@@ -687,7 +690,7 @@ function grainTone(a,w,h,s,c,N){const len=s.mlen/c;let L=a;
 function effColor(s){return s.color=='cmyk'&&s.mode!='halftone'?'rgb':s.color}
 function aspH(s,W){return Math.max(1,Math.round(W*(s.hr>0?s.hr:sh/sw)))}
 function render(s,k,cv,svg){
- PL={hr:s.hr||0,is:s.is||1,ix:s.ix||0,iy:s.iy||0};const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
+ PL={hr:s.hr||0,is:s.is||1,ix:s.ix||0,iy:s.iy||0,rot:s.rot||0};const W=Math.max(16,Math.round(s.width)),H0=aspH(s,W),col=effColor(s),pd=lum3(...hex2(s.paper))<.5,amt=l=>pd?l:1-l,info={};
  const mono=s.mode=='dither'&&col=='mono',tA=tActive(s);let mA=null,mgw=0,mgh=0,mcell=1;
  if(s.mode=='ascii')return renderAscii(s,k,cv,svg,W,H0,col,amt);
  let W2=W,H=H0;
@@ -838,7 +841,7 @@ function drawThumbs(){if(!src)return;const job=++thumbJob,btns=[...$('presets').
    if(thumbKey[i]!==k){const q=scaled(p,150/p.width);try{render(q,1,btns[i].querySelector('canvas'),false);thumbKey[i]=k}catch(e){}}i++}
   lastText=lt;if(i<btns.length)setTimeout(step,16)};
  step()}
-function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv,afit:S.afit,snap:S.snap};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
+function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,rot:S.rot,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv,afit:S.afit,snap:S.snap};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
 
 /* ---------- UI building ---------- */
 for(const[k,o]of Object.entries(SL)){const u=o.u||1,el=document.createElement('div');el.className='sl';el.id='w_'+k;
@@ -1000,14 +1003,14 @@ let placeOn=false,pdrag=null;const plEl=$('place');
 function canvA(){return OH()/OW()}
 function frOf(i){const[lw,lh]=lyWH(i);return placeFr(lyT(i),canvA(),lw,lh)}
 function placeUI(){$('placeBtn').classList.toggle('on',placeOn);const T=lyT(AL),r=frOf(AL);
- $('placeInfo').textContent=`${AL?EX[AL-1].name:'배경'} · ${Math.round(T.is*100)}% · 위치 ${Math.round(T.ix*100)}, ${Math.round(T.iy*100)}`;
+ $('placeInfo').textContent=`${AL?EX[AL-1].name:'배경'} · ${Math.round(T.is*100)}% · 위치 ${Math.round(T.ix*100)}, ${Math.round(T.iy*100)}`+(T.rot?` · ${Math.round(T.rot)}°`:'');
  plEl.hidden=!placeOn||!src;if(plEl.hidden)return;const W=OW()*zs,H=OH()*zs;
- plEl.style.left=(tx+r.fx*W)+'px';plEl.style.top=(ty+r.fy*H)+'px';plEl.style.width=(r.fw*W)+'px';plEl.style.height=(r.fh*H)+'px';
+ plEl.style.left=(tx+r.fx*W)+'px';plEl.style.top=(ty+r.fy*H)+'px';plEl.style.width=(r.fw*W)+'px';plEl.style.height=(r.fh*H)+'px';plEl.style.transform=T.rot?`rotate(${T.rot}deg)`:'';
  const[ow,oh]=outWH();$('placeTag').textContent=`${Math.round(r.fw*ow)}×${Math.round(r.fh*oh)}px · ${Math.round(T.is*100)}%`}
 function setPlace(v){placeOn=v;placeUI();if(v)note('끌어 옮기고 모서리로 크기 조절 · 더블클릭·Esc·V로 끝내기')}
 $('placeBtn').onclick=()=>setPlace(!placeOn);
 function hitLayer(e){const vr=vp.getBoundingClientRect(),x=(e.clientX-vr.left-tx)/(OW()*zs),y=(e.clientY-vr.top-ty)/(OH()*zs);
- for(let i=EX.length;i>=1;i--){const l=EX[i-1];if(!l.vis)continue;const r=frOf(i);if(x>=r.fx&&x<=r.fx+r.fw&&y>=r.fy&&y<=r.fy+r.fh)return i}
+ for(let i=EX.length;i>=1;i--){const l=EX[i-1];if(!l.vis)continue;const r=frOf(i),W0=OW(),H0=OH(),a=-(l.rot||0)*Math.PI/180,dx=(x-r.fx-r.fw/2)*W0,dy=(y-r.fy-r.fh/2)*H0,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=r.fw*W0/2&&Math.abs(ly)<=r.fh*H0/2)return i}
  return x>=0&&x<=1&&y>=0&&y<=1?0:-1}
 vp.addEventListener('dblclick',e=>{if(!src||e.target.id=='splitline')return;e.preventDefault();
  if(placeOn&&e.target.closest&&e.target.closest('#place')){setPlace(false);return}
@@ -1016,8 +1019,8 @@ vp.addEventListener('dblclick',e=>{if(!src||e.target.id=='splitline')return;e.pr
 function smallOf(el,w,h,max){const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(el,0,0,c.width,c.height);return c}
 let ghostSrc=null,ghostId=-1;
 function ghostDraw(){const g=$('ghost'),x=g.getContext('2d'),a=canvA();x.globalCompositeOperation='source-over';x.globalAlpha=1;x.fillStyle=S.paper;x.fillRect(0,0,g.width,g.height);x.imageSmoothingEnabled=true;
- let r=placeFr(S,a);x.drawImage(ghostSrc,r.fx*g.width,r.fy*g.height,r.fw*g.width,r.fh*g.height);
- for(const l of EX){if(!l.vis)continue;r=placeFr(l,a,l.w,l.h);x.globalAlpha=l.op;x.globalCompositeOperation=l.bl;x.drawImage(l.small,r.fx*g.width,r.fy*g.height,r.fw*g.width,r.fh*g.height)}
+ let r=placeFr(S,a);drawR(x,ghostSrc,0,0,ghostSrc.width,ghostSrc.height,r.fx*g.width,r.fy*g.height,r.fw*g.width,r.fh*g.height,S.rot||0);
+ for(const l of EX){if(!l.vis)continue;r=placeFr(l,a,l.w,l.h);x.globalAlpha=l.op;x.globalCompositeOperation=l.bl;drawR(x,l.small,0,0,l.small.width,l.small.height,r.fx*g.width,r.fy*g.height,r.fw*g.width,r.fh*g.height,l.rot||0)}
  x.globalAlpha=1;x.globalCompositeOperation='source-over'}
 function ghostStart(){if(isVideo)return false;const g=$('ghost'),m=Math.min(1,1200/Math.max(OW(),OH()));g.width=Math.max(2,Math.round(OW()*m));g.height=Math.max(2,Math.round(OH()*m));
  if(ghostId!==srcId||!ghostSrc){ghostSrc=smallOf(src,sw,sh,1200);ghostId=srcId}
@@ -1044,11 +1047,15 @@ $('pFill').onclick=()=>{const[lw,lh]=lyWH(AL),r=placeFr({is:1,ix:0,iy:0},canvA()
 $('pCenter').onclick=()=>placeSet(lyT(AL).is,0,0,true);
 plEl.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();plEl.setPointerCapture(e.pointerId);const T=lyT(AL),h=e.target.dataset&&e.target.dataset.h,r=frOf(AL),W=OW()*zs,H=OH()*zs,vr=vp.getBoundingClientRect();
  const box={l:vr.left+tx+r.fx*W,t:vr.top+ty+r.fy*H,w:r.fw*W,h:r.fh*H};
- pdrag={h,x:e.clientX,y:e.clientY,is:T.is,ix:T.ix,iy:T.iy,r,W,H,box,pend:null,raf:0,tx:snapTargets(0),ty:snapTargets(1)};ghostStart()});
+ pdrag={h,x:e.clientX,y:e.clientY,is:T.is,ix:T.ix,iy:T.iy,rot:T.rot||0,r,W,H,box,pend:null,raf:0,tx:snapTargets(0),ty:snapTargets(1)};ghostStart()});
 function pmove(e){const p=pdrag;
+ if(p.h=='rot'){const b=p.box,cx=b.l+b.w/2,cy=b.t+b.h/2;let a=p.rot+(Math.atan2(e.clientY-cy,e.clientX-cx)-Math.atan2(p.y-cy,p.x-cx))*180/Math.PI;a=((a+540)%360)-180;
+  if(e.shiftKey)a=Math.round(a/15)*15;else if(S.snap!==false&&!e.ctrlKey){const q=Math.round(a/90)*90;if(Math.abs(a-q)<3)a=q}if(a==-180)a=180;
+  lyT(AL).rot=a;placeSet(p.is,p.ix,p.iy,false,true);syncRot();return}
+ if(p.h&&p.rot){const b=p.box,cx=b.l+b.w/2,cy=b.t+b.h/2,dx=e.clientX-cx,dy=e.clientY-cy,a=-p.rot*Math.PI/180;e={clientX:cx+dx*Math.cos(a)-dy*Math.sin(a),clientY:cy+dx*Math.sin(a)+dy*Math.cos(a),altKey:true,ctrlKey:true,shiftKey:e.shiftKey}}
  const sn=S.snap!==false&&!e.ctrlKey,thx=8/p.W,thy=8/p.H;
  if(!p.h){let ix=p.ix+(e.clientX-p.x)/p.W,iy=p.iy+(e.clientY-p.y)/p.H,gx=null,gy=null;
-  if(sn){const fw=p.r.fw,fh=p.r.fh,fx=(1-fw)/2+ix,fy=(1-fh)/2+iy,bx=snapBest([fx,fx+fw/2,fx+fw],p.tx,thx),by=snapBest([fy,fy+fh/2,fy+fh],p.ty,thy);if(bx){ix+=bx.d;gx=bx.t}if(by){iy+=by.d;gy=by.t}}
+  if(sn){const fw=p.r.fw,fh=p.r.fh,fx=(1-fw)/2+ix,fy=(1-fh)/2+iy,bx=snapBest(p.rot?[fx+fw/2]:[fx,fx+fw/2,fx+fw],p.tx,thx),by=snapBest(p.rot?[fy+fh/2]:[fy,fy+fh/2,fy+fh],p.ty,thy);if(bx){ix+=bx.d;gx=bx.t}if(by){iy+=by.d;gy=by.t}}
   placeSet(p.is,ix,iy,false,true);sn?showGuides(gx,gy,p):hideGuides();return}
  const L=p.h[1]=='w',T=p.h[0]=='n',b=p.box,Ox=L?b.l+b.w:b.l,Oy=T?b.t+b.h:b.t,Cx=L?b.l:b.l+b.w,Cy=T?b.t:b.t+b.h,vx=Cx-Ox,vy=Cy-Oy;
  let f=((e.clientX-Ox)*vx+(e.clientY-Oy)*vy)/(vx*vx+vy*vy);if(e.altKey){f=1+(f-1)*2}f=Math.max(.03,f);
@@ -1059,7 +1066,7 @@ function pmove(e){const p=pdrag;
  const fw=p.r.fw*f,fh=p.r.fh*f;let fx,fy;
  if(e.altKey){fx=p.r.fx+p.r.fw/2-fw/2;fy=p.r.fy+p.r.fh/2-fh/2}else{const ox=(Ox-(b.l-p.r.fx*p.W))/p.W,oy=(Oy-(b.t-p.r.fy*p.H))/p.H;fx=L?ox-fw:ox;fy=T?oy-fh:oy}
  placeSet(p.is*f,fx-(1-fw)/2,fy-(1-fh)/2,false,true);sn?showGuides(gx,gy,p):hideGuides()}
-plEl.addEventListener('pointermove',e=>{if(!pdrag)return;pdrag.pend={clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,ctrlKey:e.ctrlKey||e.metaKey};if(!pdrag.raf)pdrag.raf=requestAnimationFrame(()=>{if(!pdrag)return;pdrag.raf=0;if(pdrag.pend)pmove(pdrag.pend)})});
+plEl.addEventListener('pointermove',e=>{if(!pdrag)return;pdrag.pend={clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey||e.metaKey};if(!pdrag.raf)pdrag.raf=requestAnimationFrame(()=>{if(!pdrag)return;pdrag.raf=0;if(pdrag.pend)pmove(pdrag.pend)})});
 ['pointerup','pointercancel'].forEach(t=>plEl.addEventListener(t,()=>{if(pdrag){if(pdrag.pend)pmove(pdrag.pend);cancelAnimationFrame(pdrag.raf);pdrag=null;hideGuides();lastInput=0;const T=lyT(AL);placeSet(T.is,T.ix,T.iy,true);requestAnimationFrame(()=>requestAnimationFrame(ghostEnd))}}));
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!$('sizeModal').hidden)return;
  if((e.key=='v'||e.key=='V')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setPlace(!placeOn)}
@@ -1067,19 +1074,24 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeEl
  else if(placeOn&&(e.key=='Delete'||e.key=='Backspace')&&AL){e.preventDefault();layDel()}
  else if(placeOn&&e.key.startsWith('Arrow')){e.preventDefault();const T=lyT(AL),st=e.shiftKey?.01:.002,dx=e.key=='ArrowLeft'?-st:e.key=='ArrowRight'?st:0,dy=e.key=='ArrowUp'?-st:e.key=='ArrowDown'?st:0;placeSet(T.is,T.ix+dx,T.iy+dy,true)}});
 /* ---------- layers panel ---------- */
-const BL=[['source-over','일반'],['multiply','곱하기'],['screen','스크린'],['overlay','오버레이'],['darken','어둡게'],['lighten','밝게'],['soft-light','소프트 라이트'],['hard-light','하드 라이트'],['difference','차이'],['luminosity','광도']];
-$('layBl').innerHTML=BL.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
+const BLG=[['',[['source-over','일반 Normal']]],['어둡게',[['darken','어둡게 Darken'],['multiply','곱하기 Multiply'],['color-burn','색상 번 Color Burn']]],['밝게',[['lighten','밝게 Lighten'],['screen','스크린 Screen'],['color-dodge','색상 닷지 Color Dodge'],['lighter','더하기 Add']]],['대비',[['overlay','오버레이 Overlay'],['soft-light','소프트 라이트 Soft Light'],['hard-light','하드 라이트 Hard Light']]],['차이',[['difference','차이 Difference'],['exclusion','제외 Exclusion']]],['색',[['hue','색조 Hue'],['saturation','채도 Saturation'],['color','색상 Color'],['luminosity','광도 Luminosity']]]];
+const BL=BLG.flatMap(g=>g[1]);
+$('layBl').innerHTML=BLG.map(([g,a])=>{const o=a.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');return g?`<optgroup label="${g}">${o}</optgroup>`:o}).join('');
 function layThumbs(){document.querySelectorAll('#layList canvas').forEach(c=>{const i=+c.dataset.i,x=c.getContext('2d'),el=i?EX[i-1].small:src,[w,h]=lyWH(i);if(!el)return;const r=Math.min(c.width/w,c.height/h);x.fillStyle='#0a0a0b';x.fillRect(0,0,c.width,c.height);x.drawImage(el,(c.width-w*r)/2,(c.height-h*r)/2,w*r,h*r)})}
 function layUI(){if(AL>EX.length)AL=EX.length;const rows=[];for(let i=EX.length;i>=0;i--){const l=i?EX[i-1]:null;
   rows.push(`<div class="lyr${i==AL?' on':''}" data-i="${i}"><canvas width="40" height="30" data-i="${i}"></canvas><span class="ln">${esc(l?l.name:'배경 (소스)')}</span>${l?`<button class="eye${l.vis?'':' off'}" data-eye="${i}" title="보이기/숨기기" aria-label="보이기/숨기기">${l.vis?'●':'○'}</button>`:''}</div>`)}
  $('layList').innerHTML=rows.join('');layThumbs();
- const l=AL?EX[AL-1]:null;$('layOpts').hidden=!l;if(l){$('layOp').value=Math.round(l.op*100);$('layOpV').textContent=Math.round(l.op*100)+'%';$('layBl').value=l.bl}
+ const l=AL?EX[AL-1]:null;$('layOpts').hidden=!src;$('rowOp').hidden=$('rowBl').hidden=!l;if(l){$('layOp').value=Math.round(l.op*100);$('layOpV').textContent=Math.round(l.op*100)+'%';$('layBl').value=l.bl}syncRot();
  $('layDel').disabled=!AL;$('layUp').disabled=!AL||AL==EX.length;$('layDn').disabled=AL<=1;if(placeOn)placeUI();cutUI()}
 function layChanged(){lastInput=performance.now();dirty();clearTimeout(layChanged.t);layChanged.t=setTimeout(()=>{thumbsSoon()},300)}
 $('layList').onclick=e=>{const eye=e.target.closest('[data-eye]');if(eye){const l=EX[+eye.dataset.eye-1];l.vis=!l.vis;layUI();layChanged();return}const row=e.target.closest('.lyr');if(row){AL=+row.dataset.i;layUI()}};
 $('layList').ondblclick=e=>{const row=e.target.closest('.lyr');if(row){AL=+row.dataset.i;layUI();setPlace(true)}};
 $('layOp').oninput=()=>{const l=EX[AL-1];if(!l)return;l.op=$('layOp').value/100;$('layOpV').textContent=$('layOp').value+'%';layChanged()};
-$('layBl').onchange=()=>{const l=EX[AL-1];if(!l)return;l.bl=$('layBl').value;layChanged()};
+$('layBl').onchange=()=>{const l=EX[AL-1];if(!l)return;l.bl=$('layBl').value;layChanged()}
+function syncRot(){const r=Math.round(lyT(AL).rot||0);$('layRot').value=r;if(document.activeElement!=$('layRotV'))$('layRotV').value=r}
+function setRot(v,done){v=Math.max(-180,Math.min(180,+v||0));lyT(AL).rot=v;syncRot();placeSet(lyT(AL).is,lyT(AL).ix,lyT(AL).iy,done)}
+$('layRot').oninput=e=>setRot(e.target.value,false);$('layRot').onchange=e=>setRot(e.target.value,true);$('layRot').ondblclick=()=>setRot(0,true);
+$('layRotV').onchange=e=>setRot(e.target.value,true);;
 function layDel(){if(!AL)return;EX.splice(AL-1,1);AL=Math.min(AL,EX.length);layUI();layChanged();placeUI()}
 $('layDel').onclick=layDel;
 $('layUp').onclick=()=>{if(!AL||AL==EX.length)return;const t=EX[AL-1];EX[AL-1]=EX[AL];EX[AL]=t;AL++;layUI();layChanged()};
