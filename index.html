@@ -913,7 +913,7 @@ function drawSync(){const t=performance.now(),busy=!isVideo&&!gifRec&&!rec&&t-la
  const r=render(f<.95?prevS(S,f):S,1,out,false);lastInfo=r.info;
  if(f<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=performance.now()-t}
  if(S.mode!='ascii')lastText='';
- if(!showFx||split){if(orig.width!=out.width)orig.width=out.width;if(orig.height!=out.height)orig.height=out.height;orig.getContext('2d').drawImage(src,0,0,out.width,out.height)}
+ if(!showFx||split){if(orig.width!=out.width)orig.width=out.width;if(orig.height!=out.height)orig.height=out.height;drawOrig()}
  layout();
  $('stat').textContent=pf<1?`미리보기 ${Math.round(pf*100)}% · 손을 떼면 원본 해상도로 그려요`:`${out.width}×${out.height}px · ${r.info.grid||''} · ${Math.round(performance.now()-t)}ms`;
  if(effColor(S)=='auto'&&r.info.pal)showAutoSw(r.info.pal);
@@ -955,12 +955,15 @@ function onWk(e){const m=e.data;wkBusy=false;document.documentElement.dataset.wk
  if(useWk()){if(out.width!=m.bmp.width)out.width=m.bmp.width;if(out.height!=m.bmp.height)out.height=m.bmp.height;const x=out.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,out.width,out.height);x.drawImage(m.bmp,0,0);lastInfo=m.info||{};
   if(wkF<.95){pf=out.width/Math.max(16,Math.round(S.width));clearTimeout(fullT);fullT=setTimeout(dirty,220)}else{pf=1;lastFull=m.ms}
   lastText='';
-  if(!showFx||split){if(orig.width!=out.width)orig.width=out.width;if(orig.height!=out.height)orig.height=out.height;orig.getContext('2d').drawImage(src,0,0,out.width,out.height)}
+  if(!showFx||split){if(orig.width!=out.width)orig.width=out.width;if(orig.height!=out.height)orig.height=out.height;drawOrig()}
   layout();
   $('stat').textContent=pf<1?`미리보기 ${Math.round(pf*100)}% · 손을 떼면 원본 해상도로 그려요`:`${out.width}×${out.height}px · ${lastInfo.grid||''} · ${Math.round(m.ms)}ms`;
   if(effColor(S)=='auto'&&lastInfo.pal)showAutoSw(lastInfo.pal)}
  try{m.bmp.close()}catch(_){}
  if(wkPend){wkPend=false;dirty()}}
+function drawOrig(){const x=orig.getContext('2d');x.clearRect(0,0,orig.width,orig.height);
+ if(isVideo||(!placed(PL)&&!EX.length)){x.drawImage(src,0,0,orig.width,orig.height);return}
+ x.putImageData(grab(orig.width,orig.height,null,true),0,0)}
 function dirty(){need=true;if(!looping){looping=true;requestAnimationFrame(frame)}}
 let looping=false;
 function frame(){if(src&&(need||(isVideo&&!vid.paused))){need=false;try{draw()}catch(e){console.error(e);$('stat').textContent='렌더 오류: '+e.message}}if(need||isVideo&&!vid.paused||rec||gifRec)requestAnimationFrame(frame);else looping=false}
@@ -1201,9 +1204,9 @@ function ghostEnd(){$('ghost').hidden=true}
 function placeSet(is,ix,iy,done,live){const T=lyT(AL);T.is=Math.max(.02,Math.min(50,is));T.ix=ix;T.iy=iy;
  if(live&&!$('ghost').hidden){ghostDraw();placeUI();return}
  placeUI();lastInput=performance.now();dirty();if(done){if(!AL){sync();commit()}thumbsSoon();layThumbs()}}
-function fitScale(i,m){const[lw,lh]=lyWH(i),r=placeFr({is:1,ix:0,iy:0},S.hr>0?S.hr:sh/sw,lw,lh);return m=='fill'?1/Math.min(r.fw,r.fh):1}
+function lyFitScale(i,m){const[lw,lh]=lyWH(i),r=placeFr({is:1,ix:0,iy:0},S.hr>0?S.hr:sh/sw,lw,lh);return m=='fill'?1/Math.min(r.fw,r.fh):1}
 function applyAF(list){const m=S.afit||'fit';if(m=='off')return false;if(!list){list=[];for(let i=0;i<=EX.length;i++)list.push(i)}
- for(const i of list){const T=lyT(i);if(!T)continue;T.is=fitScale(i,m);T.ix=0;T.iy=0}return true}
+ for(const i of list){const T=lyT(i);if(!T)continue;T.is=lyFitScale(i,m);T.ix=0;T.iy=0}return true}
 $('afit').onchange=e=>{S.afit=e.target.value;if(applyAF()){cache.clear();placeUI();layChanged()}sync();dirty();commit()};
 $('snap').onchange=e=>{S.snap=e.target.checked;commit()};
 const sgX=document.createElement('div'),sgY=document.createElement('div');sgX.className=sgY.className='sguide';sgX.hidden=sgY.hidden=true;plEl.parentNode.append(sgX,sgY);
