@@ -103,6 +103,8 @@ input[type=color]::-moz-color-swatch{border:.5px solid var(--sep);border-radius:
 .kbd{color:var(--mu);font-size:12px;margin-top:10px;line-height:1.7}
 .rec{background:#ff3b30!important;color:#fff!important}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:9;padding:16px}
+.afRow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut,#8e8e93)}.afRow select{flex:1;min-width:0}.afRow .chk{margin:0}
+.sguide{position:absolute;background:#ff2d92;pointer-events:none;z-index:4}
 .place{position:absolute;left:0;top:0;border:1px solid #0a84ff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:move;z-index:3;touch-action:none}
 .place i{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #0a84ff;border-radius:2px;box-sizing:border-box}
 .place i[data-h=nw]{left:-6px;top:-6px;cursor:nwse-resize}.place i[data-h=se]{right:-6px;bottom:-6px;cursor:nwse-resize}
@@ -248,6 +250,7 @@ details:not([open]){padding-bottom:14px}
    </div>
    <div id="gCanvas"></div>
    <div class="placeRow"><button id="placeBtn" title="이미지 배치 (V 또는 사진 더블클릭) · 끌어서 옮기고 모서리를 끌어 크기 조절">배치</button><button id="pFit" title="이미지 전체가 캔버스 안에 보이게">맞춤</button><button id="pFill" title="캔버스를 이미지로 꽉 채우기">채우기</button><button id="pCenter" title="가운데 정렬">가운데</button></div>
+    <div class="afRow"><span title="캔버스 크기가 바뀌거나 사진을 올리면 자동으로 맞춰요">자동 맞춤</span><select id="afit"><option value="fit">맞춤</option><option value="fill">채우기</option><option value="off">끄기</option></select><label class="chk" title="끌 때 캔버스·다른 사진의 가장자리와 가운데에 붙어요 (Ctrl을 누르면 잠시 끔)"><input type="checkbox" id="snap"> 스냅</label></div>
    <div class="sizeInfo" id="placeInfo"></div>
   </section>
 
@@ -416,7 +419,7 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
  gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,
- fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,ctol:.16,cutT:false,cutInv:false};
+ fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,ctol:.16,cutT:false,cutInv:false,afit:'fit',snap:true};
 const pct={u:100,sf:'%'};
 const SL={
  ctol:{g:'gCut',l:'허용 오차',t:'허용 오차 (배경색 지우기)',min:.02,max:.6,st:.01,...pct,on:()=>cutKind=='color'},
@@ -506,7 +509,7 @@ const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.plays
 const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d',{willReadFrequently:true});
 const hc=[document.createElement('canvas'),document.createElement('canvas')],small=document.createElement('canvas');
 
-function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0}src=el;sw=w||1;sh=h||1;isVideo=video;cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
+function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0}src=el;sw=w||1;sh=h||1;isVideo=video;if(S.afit=='fill'&&typeof applyAF=='function')applyAF([0]);cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
  $('play').hidden=!video;$('vidEx').hidden=!video;$('play').textContent='일시정지';$('srcNote').textContent=note;
  drawThumb();thumbsSoon();dirty();if(typeof layUI=='function'){AL=Math.min(AL,EX.length);layUI()}}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -835,7 +838,7 @@ function drawThumbs(){if(!src)return;const job=++thumbJob,btns=[...$('presets').
    if(thumbKey[i]!==k){const q=scaled(p,150/p.width);try{render(q,1,btns[i].querySelector('canvas'),false);thumbKey[i]=k}catch(e){}}i++}
   lastText=lt;if(i<btns.length)setTimeout(step,16)};
  step()}
-function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
+function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv,afit:S.afit,snap:S.snap};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
 
 /* ---------- UI building ---------- */
 for(const[k,o]of Object.entries(SL)){const u=o.u||1,el=document.createElement('div');el.className='sl';el.id='w_'+k;
@@ -858,7 +861,7 @@ function sync(){
  const col=effColor(S);$('inkW').style.visibility=col=='mono'||S.mode=='ascii'&&S.border?'visible':'hidden';
  $('palW').hidden=col!='palette';$('autoW').hidden=col!='auto';
  $('palSel').value=S.pal;$('sw').innerHTML=curPal().map((c,i)=>`<button data-i="${i}" style="background:${esc(c)}" title="${esc(c)}" aria-label="색 ${i+1} ${esc(c)}"></button>`).join('');
- $('ink').value=S.ink;$('paper').value=S.paper;$('inv').checked=!!S.inv;$('adith').checked=!!S.adith;$('border').checked=!!S.border;$('serp').checked=!!S.serp;$('comment').value=S.comment;$('cutT').checked=!!S.cutT;{const L=cutTgt();$('cutInv').checked=L?!!L.cutInv:!!S.cutInv}
+ $('ink').value=S.ink;$('paper').value=S.paper;$('inv').checked=!!S.inv;$('adith').checked=!!S.adith;$('border').checked=!!S.border;$('serp').checked=!!S.serp;$('comment').value=S.comment;$('cutT').checked=!!S.cutT;if($('afit'))$('afit').value=S.afit||'fit';if($('snap'))$('snap').checked=S.snap!==false;{const L=cutTgt();$('cutInv').checked=L?!!L.cutInv:!!S.cutInv}
  if(document.activeElement!=$('chars'))$('chars').value=S.chars;
  const ci=CHARS.findIndex(c=>c[1]==S.chars);$('charSel').value=ci<0?'x':String(ci);
  $('asciiEx').hidden=S.mode!='ascii';$('copyTxt').disabled=S.mode!='ascii';
@@ -990,7 +993,7 @@ $('sizeModal').onclick=e=>{if(e.target.id=='sizeModal')$('sizeModal').hidden=tru
 $('szOk').onclick=()=>{if($('szOk').disabled)return;S.dpi=Math.max(1,Math.round(SZ.d*100)/100);
  if($('szRes').checked){const w=Math.round(SZ.w),h=Math.round(SZ.h),hr=h/w;S.hr=Math.abs(hr-SZ.ar0)<.5/Math.max(w,h)?0:hr;
   if(SZ.mode=='detail'){S.width=Math.max(16,Math.min(8000,w));S.scale=1}else{const[W]=workWH();S.scale=Math.max(.01,w/W)}
-  S.ow=w;S.oh=h}
+  S.ow=w;S.oh=h;applyAF()}
  $('sizeModal').hidden=true;cache.clear();sync();dirty();commit();thumbsSoon();note('출력 크기: '+sizeText());if(S.hr>0)setPlace(true)};
 /* ---------- image placement (move / scale like Photoshop free transform) ---------- */
 let placeOn=false,pdrag=null;const plEl=$('place');
@@ -1023,21 +1026,41 @@ function ghostEnd(){$('ghost').hidden=true}
 function placeSet(is,ix,iy,done,live){const T=lyT(AL);T.is=Math.max(.02,Math.min(50,is));T.ix=ix;T.iy=iy;
  if(live&&!$('ghost').hidden){ghostDraw();placeUI();return}
  placeUI();lastInput=performance.now();dirty();if(done){if(!AL){sync();commit()}thumbsSoon();layThumbs()}}
+function fitScale(i,m){const[lw,lh]=lyWH(i),r=placeFr({is:1,ix:0,iy:0},S.hr>0?S.hr:sh/sw,lw,lh);return m=='fill'?1/Math.min(r.fw,r.fh):1}
+function applyAF(list){const m=S.afit||'fit';if(m=='off')return false;if(!list){list=[];for(let i=0;i<=EX.length;i++)list.push(i)}
+ for(const i of list){const T=lyT(i);if(!T)continue;T.is=fitScale(i,m);T.ix=0;T.iy=0}return true}
+$('afit').onchange=e=>{S.afit=e.target.value;if(applyAF()){cache.clear();placeUI();layChanged()}sync();dirty();commit()};
+$('snap').onchange=e=>{S.snap=e.target.checked;commit()};
+const sgX=document.createElement('div'),sgY=document.createElement('div');sgX.className=sgY.className='sguide';sgX.hidden=sgY.hidden=true;plEl.parentNode.append(sgX,sgY);
+function snapTargets(ax){const t=[0,.5,1];for(let i=0;i<=EX.length;i++){if(i==AL||(i&&!EX[i-1].vis))continue;const r=frOf(i),a=ax?r.fy:r.fx,w=ax?r.fh:r.fw;t.push(a,a+w/2,a+w)}return t}
+function snapBest(pts,tg,th){let best=null;for(const p of pts)for(const t of tg){const d=t-p;if(Math.abs(d)<=th&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,t}}return best}
+function showGuides(gx,gy,p){const r=frOf(AL),L0=plEl.offsetLeft,T0=plEl.offsetTop,W=p.W,H=p.H,top=T0-r.fy*H,left=L0-r.fx*W;
+ sgX.hidden=gx==null;sgY.hidden=gy==null;
+ if(gx!=null)Object.assign(sgX.style,{left:(left+gx*W-.5)+'px',top:top+'px',width:'1px',height:H+'px'});
+ if(gy!=null)Object.assign(sgY.style,{left:left+'px',top:(top+gy*H-.5)+'px',width:W+'px',height:'1px'})}
+const hideGuides=()=>{sgX.hidden=sgY.hidden=true};
 $('pFit').onclick=()=>placeSet(1,0,0,true);
 $('pFill').onclick=()=>{const[lw,lh]=lyWH(AL),r=placeFr({is:1,ix:0,iy:0},canvA(),lw,lh);placeSet(1/Math.min(r.fw,r.fh),0,0,true)};
 $('pCenter').onclick=()=>placeSet(lyT(AL).is,0,0,true);
 plEl.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();plEl.setPointerCapture(e.pointerId);const T=lyT(AL),h=e.target.dataset&&e.target.dataset.h,r=frOf(AL),W=OW()*zs,H=OH()*zs,vr=vp.getBoundingClientRect();
  const box={l:vr.left+tx+r.fx*W,t:vr.top+ty+r.fy*H,w:r.fw*W,h:r.fh*H};
- pdrag={h,x:e.clientX,y:e.clientY,is:T.is,ix:T.ix,iy:T.iy,r,W,H,box,pend:null,raf:0};ghostStart()});
+ pdrag={h,x:e.clientX,y:e.clientY,is:T.is,ix:T.ix,iy:T.iy,r,W,H,box,pend:null,raf:0,tx:snapTargets(0),ty:snapTargets(1)};ghostStart()});
 function pmove(e){const p=pdrag;
- if(!p.h){placeSet(p.is,p.ix+(e.clientX-p.x)/p.W,p.iy+(e.clientY-p.y)/p.H,false,true);return}
+ const sn=S.snap!==false&&!e.ctrlKey,thx=8/p.W,thy=8/p.H;
+ if(!p.h){let ix=p.ix+(e.clientX-p.x)/p.W,iy=p.iy+(e.clientY-p.y)/p.H,gx=null,gy=null;
+  if(sn){const fw=p.r.fw,fh=p.r.fh,fx=(1-fw)/2+ix,fy=(1-fh)/2+iy,bx=snapBest([fx,fx+fw/2,fx+fw],p.tx,thx),by=snapBest([fy,fy+fh/2,fy+fh],p.ty,thy);if(bx){ix+=bx.d;gx=bx.t}if(by){iy+=by.d;gy=by.t}}
+  placeSet(p.is,ix,iy,false,true);sn?showGuides(gx,gy,p):hideGuides();return}
  const L=p.h[1]=='w',T=p.h[0]=='n',b=p.box,Ox=L?b.l+b.w:b.l,Oy=T?b.t+b.h:b.t,Cx=L?b.l:b.l+b.w,Cy=T?b.t:b.t+b.h,vx=Cx-Ox,vy=Cy-Oy;
  let f=((e.clientX-Ox)*vx+(e.clientY-Oy)*vy)/(vx*vx+vy*vy);if(e.altKey){f=1+(f-1)*2}f=Math.max(.03,f);
+ let gx=null,gy=null;
+ if(sn&&!e.altKey){const ox=(Ox-(b.l-p.r.fx*p.W))/p.W,oy=(Oy-(b.t-p.r.fy*p.H))/p.H,cx=L?ox-p.r.fw*f:ox+p.r.fw*f,cy=T?oy-p.r.fh*f:oy+p.r.fh*f,bx=snapBest([cx],p.tx,thx),by=snapBest([cy],p.ty,thy);
+  const ux=bx?Math.abs(bx.t-ox)/p.r.fw:0,uy=by?Math.abs(by.t-oy)/p.r.fh:0;
+  if(bx&&(!by||Math.abs(bx.d)<=Math.abs(by.d))&&ux>.03){f=ux;gx=bx.t}else if(by&&uy>.03){f=uy;gy=by.t}}
  const fw=p.r.fw*f,fh=p.r.fh*f;let fx,fy;
  if(e.altKey){fx=p.r.fx+p.r.fw/2-fw/2;fy=p.r.fy+p.r.fh/2-fh/2}else{const ox=(Ox-(b.l-p.r.fx*p.W))/p.W,oy=(Oy-(b.t-p.r.fy*p.H))/p.H;fx=L?ox-fw:ox;fy=T?oy-fh:oy}
- placeSet(p.is*f,fx-(1-fw)/2,fy-(1-fh)/2,false,true)}
-plEl.addEventListener('pointermove',e=>{if(!pdrag)return;pdrag.pend={clientX:e.clientX,clientY:e.clientY,altKey:e.altKey};if(!pdrag.raf)pdrag.raf=requestAnimationFrame(()=>{if(!pdrag)return;pdrag.raf=0;if(pdrag.pend)pmove(pdrag.pend)})});
-['pointerup','pointercancel'].forEach(t=>plEl.addEventListener(t,()=>{if(pdrag){if(pdrag.pend)pmove(pdrag.pend);cancelAnimationFrame(pdrag.raf);pdrag=null;lastInput=0;const T=lyT(AL);placeSet(T.is,T.ix,T.iy,true);requestAnimationFrame(()=>requestAnimationFrame(ghostEnd))}}));
+ placeSet(p.is*f,fx-(1-fw)/2,fy-(1-fh)/2,false,true);sn?showGuides(gx,gy,p):hideGuides()}
+plEl.addEventListener('pointermove',e=>{if(!pdrag)return;pdrag.pend={clientX:e.clientX,clientY:e.clientY,altKey:e.altKey,ctrlKey:e.ctrlKey||e.metaKey};if(!pdrag.raf)pdrag.raf=requestAnimationFrame(()=>{if(!pdrag)return;pdrag.raf=0;if(pdrag.pend)pmove(pdrag.pend)})});
+['pointerup','pointercancel'].forEach(t=>plEl.addEventListener(t,()=>{if(pdrag){if(pdrag.pend)pmove(pdrag.pend);cancelAnimationFrame(pdrag.raf);pdrag=null;hideGuides();lastInput=0;const T=lyT(AL);placeSet(T.is,T.ix,T.iy,true);requestAnimationFrame(()=>requestAnimationFrame(ghostEnd))}}));
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||!$('sizeModal').hidden)return;
  if((e.key=='v'||e.key=='V')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setPlace(!placeOn)}
  else if(placeOn&&e.key=='Escape')setPlace(false)
@@ -1064,7 +1087,7 @@ $('layDn').onclick=()=>{if(AL<=1)return;const t=EX[AL-1];EX[AL-1]=EX[AL-2];EX[AL
 function addLayers(files){const imgs=[...files].filter(f=>f&&f.type.startsWith('image'));if(!imgs.length)return;let left=imgs.length;
  for(const f of imgs){const url=URL.createObjectURL(f),im=new Image();im.onload=()=>{const w=im.naturalWidth,h=im.naturalHeight;
    const l={id:++lid,name:f.name.replace(/\.[^.]+$/,''),w,h,img:im,is:.6,ix:0,iy:0,op:1,bl:'source-over',vis:true,mask:null,cutOn:false,cutInv:false,cutKind:''};layBuild(l);EX.push(l);
-   AL=EX.length;if(--left==0){layUI();layChanged();if(src)setPlace(true)}};im.onerror=()=>{if(--left==0)layUI()};im.src=url}}
+   AL=EX.length;applyAF([AL]);if(--left==0){layUI();layChanged();if(src)setPlace(true)}};im.onerror=()=>{if(--left==0)layUI()};im.src=url}}
 $('layFile').onchange=e=>{addLayers(e.target.files);e.target.value=''};
 layUI();
 $('sizeBtn').onclick=openSize;$('sizeTop').onclick=openSize;
