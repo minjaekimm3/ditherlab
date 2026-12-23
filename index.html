@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0e10">
 <title>Dither lab</title>
 <meta name="claude:search" content="A Korean-language dither and ASCII art studio. Open an image, video or webcam feed and turn it into error-diffusion, Bayer, blue-noise or pattern dithering, halftone and CMYK dots, stippled particles, engraving lines or ASCII text, with preprocessing (blur, grain, gamma, black and white point), retro and automatic colour palettes, split before/after compare and zoom. Exports PNG, JPG, WebP, SVG, GIF, text and video; similar to online dithering and halftone effect tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -276,13 +277,77 @@ input[type=range]::-moz-range-thumb{width:20px;height:14px;border-radius:999px;b
 aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!important;overscroll-behavior:contain}
 .view{box-shadow:none!important}
 .stage{contain:paint}
+
+/* ===== phone: canvas on top, one tool panel, bottom tabs ===== */
+.mtabs{display:none}
+@media (max-width:760px),(max-width:980px) and (max-height:500px){
+ html,body{height:100%;overflow:hidden;background:#0e0e10;overscroll-behavior:none}
+ body{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+ button,.btn,.mtabs,.lyr{touch-action:manipulation}
+ .app{display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,1fr);height:100vh;height:100dvh;gap:0;padding:0}
+ .stage{grid-area:1/1;position:relative;height:auto;min-height:0;order:0;border-radius:0}
+ aside{grid-area:2/1;height:42dvh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:18px 18px 0 0;padding:6px 0 10px;box-shadow:none!important;scrollbar-width:none}
+ aside::-webkit-scrollbar{display:none}
+ .app:not([data-side="0"]) aside:first-of-type,.app:not([data-side="1"]) aside:last-of-type,.app.fold aside{display:none}
+ aside [data-tab]:not(.cur){display:none!important}
+ .brand,.srcbox,aside [data-tab]:not([data-mode])>h3{display:none}
+ section::before{display:none}
+ section,details{padding:10px 16px}
+ .mtabs{grid-area:3/1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#242428;border-top:.5px solid rgba(255,255,255,.1);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:5}
+ .mtabs button{flex-direction:column;gap:2px;min-height:48px;padding:0;background:none;box-shadow:none;color:var(--mu);font-size:11px}
+ .mtabs button.on{color:#4aa3ff}
+ /* touch sizes; 16px inputs keep iOS from zooming the page */
+ button,.btn{min-height:42px;font-size:14px;border-radius:10px}
+ .primary{min-height:48px;font-size:16px}
+ .seg button{min-height:38px;font-size:14px}
+ select,.txt,.num,.rotNum,.szGrid input,.szGrid select,.szL select{font-size:16px!important}
+ select,.txt,.szGrid input,.szGrid select,.szL select{min-height:42px}
+ h3,summary{font-size:13px}summary{min-height:32px;align-items:center}
+ .sl{min-height:44px;grid-template-columns:72px minmax(0,1fr) 68px}.sl label,.chk,.layRow,.afRow,.lyr,.colors label{font-size:14px}
+ .num{width:50px}
+ .note,.sizeInfo{font-size:12.5px;color:var(--mu)}
+ input[type=range]{height:40px;touch-action:pan-y}
+ input[type=range]::-webkit-slider-thumb{width:28px;height:22px;margin-top:-9px}
+ input[type=range]::-moz-range-thumb{width:28px;height:22px}
+ .chk{min-height:44px}.chk input{width:44px;height:26px;border-radius:13px}.chk input::before{width:22px;height:22px}.chk input:checked::before{transform:translateX(18px)}
+ .colors label{min-height:42px}.colors button{width:46px}input[type=color]{width:30px;height:30px}
+ .sw{gap:8px}.sw button{width:38px;height:38px;min-height:38px}
+ #layList{max-height:none}.lyr{min-height:48px}.lyr .lm{font-size:12.5px}.lyr .eye{width:42px;height:42px;font-size:15px}
+ .layRow{grid-template-columns:68px 1fr 56px}.rotNum{width:56px}.layRow select{margin:0}
+ .afRow{margin:4px 0}.afRow select{margin:0}
+ .presets{grid-template-columns:repeat(4,minmax(0,1fr))}.presets button{min-height:0}
+ .algos{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.algos button{min-height:0}
+ /* toolbar */
+ .bar{top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;flex-wrap:nowrap;gap:6px}
+ .bar .grp button{min-height:38px;min-width:40px;font-size:13px}
+ #zout,#zin,#z100,#exportTop{display:none}
+ #sizeTop{background:#2a2a2e;min-height:42px;border-radius:999px;padding:0 14px;box-shadow:0 0 0 .5px rgba(255,255,255,.1);font-size:13px}
+ .stat{display:none}
+ .seg.s3[data-k=mode]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .rotNum{background:var(--fill);color:var(--ink);border:0;border-radius:8px;min-height:36px;font-family:inherit}
+ .toast{bottom:12px;max-width:92%;width:max-content}
+ .splitline::before{content:"";position:absolute;inset:0 -18px}
+ .place i{width:16px;height:16px}.place i::before{content:"";position:absolute;inset:-14px}
+ .place i[data-h=nw],.place i[data-h=sw]{left:-9px}.place i[data-h=ne],.place i[data-h=se]{right:-9px}
+ .place i[data-h=nw],.place i[data-h=ne]{top:-9px}.place i[data-h=sw],.place i[data-h=se]{bottom:-9px}
+ .place i[data-h=rot]{margin-left:-8px;width:16px;height:16px}.place i[data-h=rot]:after{left:6px;top:14px;height:14px}
+ .modal{place-items:end center;padding:0}
+ .modal>div,.modal .szd{width:100%!important;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+ .szGrid,.szL{font-size:14px}.szGrid{grid-template-columns:60px 1fr 34px}.szL{grid-template-columns:60px 1fr}.szGrid .lock{width:34px;height:88px}
+}
+@media (max-width:980px) and (max-height:500px){
+ .app{grid-template:minmax(0,1fr) auto/minmax(0,1fr) min(340px,46vw);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ .app.fold{grid-template-columns:minmax(0,1fr) 0}
+ .stage{grid-area:1/1}aside{grid-area:1/2;height:auto;border-radius:0}.mtabs{grid-area:2/1/3/3}
+ .mtabs button{flex-direction:row;gap:6px;min-height:38px}
+}
 </style>
 </head>
 <body>
 <div class="app">
  <aside>
   <p class="brand"><span>dither<i>.</i>lab</span></p>
-  <section>
+  <section data-tab="src">
    <h3>소스</h3>
    <div class="srcbox"><canvas id="srcThumb" width="240" height="180"></canvas></div>
    <div class="row3"><label class="btn" for="file" title="이미지·영상 열기 (Ctrl+O) · 끌어다 놓기·붙여넣기도 돼요">열기</label><button id="cam">웹캠</button><button id="sample">샘플</button></div>
@@ -290,7 +355,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
    <button id="play" hidden style="margin-top:6px">일시정지</button>
    <p class="note" id="srcNote">샘플 이미지</p>
   </section>
-  <section id="laySec">
+  <section id="laySec" data-tab="lay">
    <h3>레이어</h3>
    <div id="layList"></div>
    <div class="layBtns"><label class="btn" for="layFile" title="사진을 레이어로 추가 (여러 장 가능 · 이 칸에 끌어다 놓기·Shift+놓기도 돼요)">+ 사진</label><button id="layUp" title="위로" aria-label="위로">↑</button><button id="layDn" title="아래로" aria-label="아래로">↓</button><button id="layDel" title="레이어 삭제 (Delete)">삭제</button></div>
@@ -301,18 +366,18 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
     <div class="layRow"><span>회전</span><input type="range" id="layRot" min="-180" max="180" step="1" title="더블클릭하면 0°"><input type="number" id="layRotV" min="-180" max="180" step="1" class="rotNum"></div>
    </div>
   </section>
-  <section>
+  <section data-tab="pre">
    <h3>프리셋</h3>
    <div class="grid3 presets" id="presets"></div>
    <div class="row2"><button id="savePreset" title="현재 설정을 내 프리셋으로 저장">+ 내 프리셋</button><button id="clearPreset" title="내 프리셋 모두 지우기">비우기</button></div>
   </section>
-  <details>
+  <details data-tab="src">
    <summary>조정</summary>
    <div id="gPre"></div>
    <label class="chk"><input type="checkbox" id="inv"> 명암 반전</label>
    <button id="resetPre" style="margin-top:6px">초기화</button>
   </details>
-  <details>
+  <details data-tab="src">
    <summary>배경 제거</summary>
    <p class="note" id="cutTgt" style="margin:0 0 8px"></p>
    <div class="row2" style="margin-top:0"><button id="cutAI" title="AI가 피사체를 찾아 배경을 지워요 (처음 한 번 약 100MB)">AI 누끼</button><button id="cutColor" title="가장자리의 단색 배경을 지워요">배경색</button></div>
@@ -322,7 +387,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
    <label class="chk"><input type="checkbox" id="cutInv"> 반전</label>
    <p class="note" id="cutNote">AI는 처음 한 번 모델(약 100MB)을 받아요.</p>
   </details>
-  <details>
+  <details data-tab="src">
    <summary>설정 파일</summary>
    <div class="row2" style="margin-top:0"><button id="cfgOut">파일 저장</button><label class="btn" for="cfgFile">파일 열기</label></div>
    <input type="file" id="cfgFile" accept=".json,application/json" hidden>
@@ -349,7 +414,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
  </main>
 
  <aside>
-  <section>
+  <section data-tab="fx" id="fxSec">
    <h3>효과</h3>
    <div class="seg s3" data-k="mode">
     <button data-v="dither">디더</button><button data-v="halftone">하프톤</button><button data-v="stipple">스티플</button>
@@ -361,36 +426,36 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
    <div class="sizeInfo" id="placeInfo"></div>
   </section>
 
-  <section data-mode="dither">
+  <section data-mode="dither" data-tab="fx">
    <h3>패턴 <span class="sub" id="algoName"></span></h3>
    <div class="grid5 algos" id="algos"></div>
    <div id="gDither" style="margin-top:10px"></div>
    <label class="chk" id="serpW"><input type="checkbox" id="serp"> 지그재그</label>
   </section>
 
-  <section data-mode="halftone">
+  <section data-mode="halftone" data-tab="fx">
    <h3>하프톤</h3>
    <div class="seg" data-k="grid"><button data-v="regular">격자</button><button data-v="benday">엇갈림</button></div>
    <div id="gHalf"></div>
   </section>
 
-  <section data-mode="stipple">
+  <section data-mode="stipple" data-tab="fx">
    <h3>스티플</h3>
    <div class="seg" data-k="shape"><button data-v="circle">원</button><button data-v="square">사각</button></div>
    <div id="gStip"></div>
   </section>
 
-  <section data-mode="lines">
+  <section data-mode="lines" data-tab="fx">
    <h3>라인</h3>
    <div id="gLines"></div>
   </section>
 
-  <section data-mode="grain">
+  <section data-mode="grain" data-tab="fx">
    <h3>그레인</h3>
    <div id="gGrain"></div>
   </section>
 
-  <section data-mode="ascii">
+  <section data-mode="ascii" data-tab="fx">
    <h3>ASCII</h3>
    <div id="gAscii"></div>
    <select id="charSel" aria-label="문자 세트"></select>
@@ -402,7 +467,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
    </select>
   </section>
 
-  <section>
+  <section data-tab="col">
    <h3>색</h3>
    <div class="seg s3" data-k="color">
     <button data-v="mono">단색</button><button data-v="rgb">원본</button><button data-v="palette">팔레트</button>
@@ -420,7 +485,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
 
   
 
-  <section>
+  <section data-tab="out">
    <h3>내보내기</h3>
    <div class="seg" data-k="fmt"><button data-v="png">PNG</button><button data-v="jpg">JPG</button><button data-v="webp">WebP</button><button data-v="svg">SVG</button><button data-v="gif">GIF</button></div>
    <div class="sizeRow"><div class="seg" data-k="scale"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div><button id="sizeBtn" title="이미지 크기 (Ctrl+Alt+I)">크기…</button></div>
@@ -431,6 +496,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
    <div class="row2" id="vidEx"><button id="rec">● 녹화</button><button id="gifRec">● GIF</button></div>
   </section>
  </aside>
+ <nav class="mtabs" id="mtabs" aria-label="도구"><button data-t="src"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 17l5-4 3 2 4-4 5 5"/></svg><span>사진</span></button><button data-t="lay"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5z"/><path d="M3 14l9 5 9-5"/></svg><span>레이어</span></button><button data-t="pre"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>프리셋</span></button><button data-t="fx"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>효과</span></button><button data-t="col"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/></svg><span>색</span></button><button data-t="out"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg><span>저장</span></button></nav>
 </div>
 
 <div class="modal" id="sizeModal" hidden><div class="szd">
@@ -1007,9 +1073,10 @@ function frame(){if(src&&(need||(isVideo&&!vid.paused))){need=false;try{draw()}c
 function drawThumb(){const c=$('srcThumb'),x=c.getContext('2d'),r=Math.min(c.width/sw,c.height/sh),w=sw*r,h=sh*r;x.fillStyle='#0a0a0b';x.fillRect(0,0,c.width,c.height);const tg=cutTag();if(tg&&cutBuilt!==tg)buildCut();x.drawImage(tg?cutC:src,(c.width-w)/2,(c.height-h)/2,w,h)}
 
 /* ---------- view: zoom / pan / split ---------- */
+const mPhone=matchMedia('(max-width:760px),(max-width:980px) and (max-height:500px)');
 let zs=1,tx=0,ty=0,autoFit=true;
 const OW=()=>out.width/pf,OH=()=>out.height/pf;
-function fitScale(){const r=vp.getBoundingClientRect();return Math.min((r.width-32)/OW(),(r.height-96)/OH())}
+function fitScale(){const r=vp.getBoundingClientRect();return Math.min((r.width-(r.width<600?16:32))/OW(),(r.height-(mPhone.matches?72:96))/OH())}
 function layout(){const r=vp.getBoundingClientRect();if(autoFit){zs=Math.max(.02,fitScale());tx=(r.width-OW()*zs)/2;ty=56+(r.height-56-OH()*zs)/2-4}
  view.style.width=OW()+'px';view.style.height=OH()+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;if(typeof placeUI=='function'&&placeOn)placeUI();view.classList.toggle('px',zs>1.01);view.classList.toggle('alpha',showFx&&tActive(S));
  $('z100').textContent=Math.round(zs*100)+'%';
@@ -1184,7 +1251,7 @@ function szShow(skip){const u=$('szU').value,rs=$('szRes').checked,r=v=>u=='px'?
  $('szOk').disabled=big;
  $('szMode').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v==SZ.mode);b.disabled=!rs});
  ['szW','szH'].forEach(id=>$(id).step=u=='px'?1:'any')}
-function openSize(){const[w,h]=outWH(),[W]=workWH();SZ={w,h,d:S.dpi||72,mode:'keep',link:true,ar:h/w,bw:w,bh:h,ar0:(sh||1)/(sw||1)};$('szPre').value='';$('szRes').checked=true;$('szU').value='px';szShow();$('sizeModal').hidden=false;setTimeout(()=>$('szW').select(),30)}
+function openSize(){const[w,h]=outWH(),[W]=workWH();SZ={w,h,d:S.dpi||72,mode:'keep',link:true,ar:h/w,bw:w,bh:h,ar0:(sh||1)/(sw||1)};$('szPre').value='';$('szRes').checked=true;$('szU').value='px';szShow();$('sizeModal').hidden=false;setTimeout(()=>mPhone.matches||$('szW').select(),30)}
 function szEdit(axis){const id=axis=='w'?'szW':'szH',u=$('szU').value,v=+$(id).value,rs=$('szRes').checked;if(!(v>0))return;$('szPre').value='';
  if(rs){const px=toPx(v,u,SZ.d,axis=='w'?SZ.bw:SZ.bh);if(axis=='w'){SZ.w=px;if(SZ.link)SZ.h=px*SZ.ar}else{SZ.h=px;if(SZ.link)SZ.w=px/SZ.ar}}
  else if(isPhys(u)){const inch=u=='in'?v:u=='cm'?v/2.54:v/25.4;SZ.d=(axis=='w'?SZ.w:SZ.h)/inch}
@@ -1219,14 +1286,48 @@ function placeUI(){$('placeBtn').classList.toggle('on',placeOn);const T=lyT(AL),
  plEl.hidden=!placeOn||!src;if(plEl.hidden)return;const W=OW()*zs,H=OH()*zs;
  plEl.style.left=(tx+r.fx*W)+'px';plEl.style.top=(ty+r.fy*H)+'px';plEl.style.width=(r.fw*W)+'px';plEl.style.height=(r.fh*H)+'px';plEl.style.transform=T.rot?`rotate(${T.rot}deg)`:'';
  const[ow,oh]=outWH();$('placeTag').textContent=`${Math.round(r.fw*ow)}×${Math.round(r.fh*oh)}px · ${Math.round(T.is*100)}%`}
-function setPlace(v){placeOn=v;placeUI();if(v)note('끌어 옮기고 모서리로 크기 조절 · 더블클릭·Esc·V로 끝내기')}
+function setPlace(v){placeOn=v;placeUI();if(v)note(isTouch()?'끌어서 이동 · 두 손가락 크기 · 두 번 탭 끝':'끌어 옮기고 모서리로 크기 조절 · 더블클릭·Esc·V로 끝내기')}
 $('placeBtn').onclick=()=>setPlace(!placeOn);
 function hitLayer(e){const vr=vp.getBoundingClientRect(),x=(e.clientX-vr.left-tx)/(OW()*zs),y=(e.clientY-vr.top-ty)/(OH()*zs);
  for(let i=EX.length;i>=1;i--){const l=EX[i-1];if(!l.vis)continue;const r=frOf(i),W0=OW(),H0=OH(),a=-(l.rot||0)*Math.PI/180,dx=(x-r.fx-r.fw/2)*W0,dy=(y-r.fy-r.fh/2)*H0,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=r.fw*W0/2&&Math.abs(ly)<=r.fh*H0/2)return i}
  return x>=0&&x<=1&&y>=0&&y<=1?0:-1}
-vp.addEventListener('dblclick',e=>{if(!src||e.target.id=='splitline')return;e.preventDefault();
+let dblT=0;const isTouch=()=>matchMedia('(pointer:coarse)').matches;
+function dblHit(e){if(!src||e.target.id=='splitline')return;if(performance.now()-dblT<500)return;dblT=performance.now();e.preventDefault();
  if(placeOn&&e.target.closest&&e.target.closest('#place')){setPlace(false);return}
- const h=hitLayer(e);if(h<0){if(placeOn)setPlace(false);return}setAL(h);layUI();setPlace(true)});
+ const h=hitLayer(e);if(h<0){if(placeOn)setPlace(false);return}setAL(h);layUI();setPlace(true)}
+vp.addEventListener('dblclick',dblHit);
+/* touch: double tap, two-finger zoom (view, or the photo itself while placing) */
+{const P=new Map();let pin=null,tap=null,last=null;
+ const two=()=>{const[a,b]=[...P.values()],r=vp.getBoundingClientRect();return{d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}};
+ vp.addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||e.target.id=='splitline')return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  tap=P.size==1?{x:e.clientX,y:e.clientY,t:performance.now()}:null;
+  if(P.size<2)return;e.stopPropagation();e.preventDefault();if(P.size>2||pin)return;
+  drag=null;const q=two();
+  if(placeOn){if(pdrag){cancelAnimationFrame(pdrag.raf);pdrag=null;hideGuides()}const T=lyT(AL);if($('ghost').hidden)ghostStart();pin={q,L:1,is:T.is,ix:T.ix,iy:T.iy}}
+  else pin={q,zs,tx,ty}},true);
+ vp.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap=null;
+  if(!pin)return;e.stopPropagation();if(P.size<2)return;const q=two(),k=q.d/pin.q.d;
+  if(pin.L){const W=OW()*zs,H=OH()*zs;
+   /* keep the point under the fingers fixed: photo centre moves away from the start midpoint by k */
+   const cx=tx+W*(.5+pin.ix),cy=ty+H*(.5+pin.iy),nx=q.x+(cx-pin.q.x)*k,ny=q.y+(cy-pin.q.y)*k;
+   placeSet(pin.is*k,(nx-tx)/W-.5,(ny-ty)/H-.5,false,true);return}
+  const ns=Math.max(.05,Math.min(32,pin.zs*k));tx=q.x-(pin.q.x-pin.tx)*ns/pin.zs;ty=q.y-(pin.q.y-pin.ty)*ns/pin.zs;zs=ns;autoFit=false;layout()},true);
+ const up=e=>{if(!P.delete(e.pointerId))return;
+  if(pin){e.stopPropagation();if(P.size)return;const L=pin.L;pin=null;vp.classList.remove('pan');
+   if(L){lastInput=0;const T=lyT(AL);placeSet(T.is,T.ix,T.iy,true);requestAnimationFrame(()=>requestAnimationFrame(ghostEnd))}return}
+  if(e.type=='pointerup'&&tap&&performance.now()-tap.t<300){const n=performance.now();
+   if(last&&n-last.t<350&&Math.hypot(last.x-tap.x,last.y-tap.y)<30){last=null;setTimeout(()=>dblHit(e),0)}else last={x:tap.x,y:tap.y,t:n}}
+  tap=null};
+ vp.addEventListener('pointerup',up,true);vp.addEventListener('pointercancel',up,true)}
+/* phone tabs */
+{const app=document.querySelector('.app'),mq=mPhone,as=[...app.querySelectorAll(':scope>aside')];
+ const mv=[...document.querySelectorAll('.placeRow,.afRow,#placeInfo')],home=$('fxSec');let cur='pre';
+ const show=t=>{cur=t;as.forEach((a,i)=>{a.querySelectorAll('[data-tab]').forEach(x=>{const on=x.dataset.tab==t;x.classList.toggle('cur',on);if(on)app.dataset.side=i});a.scrollTop=0});
+  $('mtabs').querySelectorAll('button').forEach(b=>{const on=b.dataset.t==t&&!app.classList.contains('fold');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
+ $('mtabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=b.dataset.t==cur&&!app.classList.contains('fold');app.classList.toggle('fold',f);show(b.dataset.t)};
+ const sw=()=>{mv.forEach(n=>(mq.matches?$('laySec'):home).append(n));autoFit=true;layout()};
+ mq.addEventListener('change',sw);show(cur);sw()}
 /* ghost: cheap composite of the original photos while dragging */
 function smallOf(el,w,h,max){const k=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(el,0,0,c.width,c.height);return c}
 let ghostSrc=null,ghostId=-1;
