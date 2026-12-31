@@ -262,6 +262,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:14px;border-radius:999px;b
 .place{border-color:var(--blue);box-shadow:0 0 0 .5px rgba(0,0,0,.5)}
 .place i{border-radius:50%;width:11px;height:11px;border:1.5px solid var(--blue);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .place span{background:var(--blue);border-radius:999px;padding:2px 8px}
+/* cutout brush */
+.brushPad{position:absolute;inset:0;z-index:1;cursor:none;touch-action:none}.brushPad canvas{position:absolute;transform-origin:50% 50%}
+#brushCur{position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;border:1.5px solid #30d158;box-shadow:0 0 0 1px rgba(0,0,0,.6)}#brushCur.del{border-color:#ff453a}
+#brBtn.on,#brBox .row2 button.on{background:var(--blue);color:#fff}#brUndo{margin-top:4px}
 /* dialogs: macOS sheet */
 .modal{background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .modal>div{background:rgba(40,40,44,.86);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),var(--hl)}
@@ -380,12 +384,24 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
   <details data-tab="src">
    <summary>배경 제거</summary>
    <p class="note" id="cutTgt" style="margin:0 0 8px"></p>
-   <div class="row2" style="margin-top:0"><button id="cutAI" title="AI가 피사체를 찾아 배경을 지워요 (처음 한 번 약 100MB)">AI 누끼</button><button id="cutColor" title="가장자리의 단색 배경을 지워요">배경색</button></div>
+   <div class="row2" style="margin-top:0"><button id="cutAI" title="AI가 피사체를 찾아 배경을 지워요 (처음 한 번 약 125MB)">AI 누끼</button><button id="cutColor" title="가장자리의 단색 배경을 지워요">배경색</button></div>
    <div id="gCut" style="margin-top:8px"></div>
    <label class="chk"><input type="checkbox" id="cutOn"> 적용</label>
    <label class="chk"><input type="checkbox" id="cutT"> 투명 배경</label>
    <label class="chk"><input type="checkbox" id="cutInv"> 반전</label>
-   <p class="note" id="cutNote">AI는 처음 한 번 모델(약 100MB)을 받아요.</p>
+   <label class="chk" title="반투명한 머리카락·털을 뚝 자르지 않고 점으로 흩뿌려요"><input type="checkbox" id="csoft"> 가장자리 점으로 흩기</label>
+   <div id="cutEd" hidden>
+    <label class="chk" id="cutFragW" title="피사체에서 멀리 떨어진 작은 조각을 지워요"><input type="checkbox" id="cutFrag" checked> 작은 조각 지우기</label>
+    <div class="sl"><div class="lab"><label for="s_cedge" title="누끼 경계를 넓히거나 좁혀요 (더블클릭하면 0)">경계</label><span><input class="num" id="n_cedge" type="number" min="-20" max="20" step="1" value="0" aria-label="경계 값">px</span></div><input type="range" id="s_cedge" min="-20" max="20" step="1" value="0"></div>
+    <button id="brBtn" title="사진 위에 칠해서 누끼를 고쳐요 (B)" style="margin-top:6px">브러시로 고치기</button>
+    <div id="brBox" hidden>
+     <div class="row2"><button id="brKeep" title="지워진 곳을 칠해서 되살려요 (X로 전환)">살리기</button><button id="brErase" title="남은 배경을 칠해서 지워요 (X로 전환)">지우기</button></div>
+     <div class="sl" style="margin-top:4px"><div class="lab"><label for="brSize" title="브러시 크기 ([ ])">크기</label><span id="brSizeV">40px</span></div><input type="range" id="brSize" min="4" max="200" step="1" value="40"></div>
+     <button id="brUndo" title="마지막에 칠한 것 되돌리기 (Ctrl+Z)" disabled>칠한 것 되돌리기</button>
+     <p class="note">빨간 곳이 지워진 부분이에요. 확대하면 더 가늘게 칠할 수 있어요. 스페이스를 누른 채 끌면 화면이 움직여요.</p>
+    </div>
+   </div>
+   <p class="note" id="cutNote">AI는 처음 한 번 모델(약 125MB)을 받아요. 사진은 이 기기 밖으로 나가지 않아요.</p>
   </details>
   <details data-tab="src">
    <summary>설정 파일</summary>
@@ -400,6 +416,7 @@ aside{background:#242428!important;box-shadow:0 0 0 .5px rgba(255,255,255,.08)!i
    <div class="view" id="view"><canvas id="out" width="10" height="10"></canvas><canvas id="orig" width="10" height="10"></canvas><canvas id="ghost" width="10" height="10" hidden></canvas></div>
    <div class="splitline" id="splitline" title="끌어서 비교 위치 조절"></div>
    <div class="place" id="place" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="rot" title="끌어서 회전 (Shift: 15° 단위)"></i><span id="placeTag"></span></div>
+   <div class="brushPad" id="brushPad" hidden><canvas id="brushC" width="10" height="10"></canvas><i id="brushCur" hidden></i></div>
   </div>
   <div class="bar">
    <div class="grp"><button id="undo" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소">↶</button><button id="redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행">↷</button></div>
@@ -592,7 +609,7 @@ const DEF={mode:'dither',width:1200,blur:0,grain:0,gamma:1,black:0,white:255,bri
  cols:140,aspect:.6,chars:' .:-=+*#%@',adith:false,border:false,comment:'none',
  color:'mono',ink:'#141414',paper:'#f1efea',pal:'gameboy',custom:['#000000','#ffffff','#ff4c3b'],ncol:8,
  gcell:1,gamt:.7,gclump:.4,gsharp:3,mlen:0,mang:90,bloom:0,bloomr:16,nstr:0,streak:0,gsteps:0,tex:0,wear:0,
- fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,rot:0,ctol:.16,cutT:false,cutInv:false,afit:'fit',snap:true};
+ fmt:'png',scale:1,dpi:72,hr:0,ow:0,oh:0,is:1,ix:0,iy:0,rot:0,ctol:.16,cutT:false,cutInv:false,csoft:true,afit:'fit',snap:true};
 const pct={u:100,sf:'%'};
 const SL={
  ctol:{g:'gCut',l:'허용 오차',t:'허용 오차 (배경색 지우기)',min:.02,max:.6,st:.01,...pct,on:()=>cutKind=='color'},
@@ -682,7 +699,7 @@ const vid=document.createElement('video');vid.muted=true;vid.loop=true;vid.plays
 const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d',{willReadFrequently:true});
 const hc=[document.createElement('canvas'),document.createElement('canvas')],small=document.createElement('canvas');
 
-function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0;S.rot=0}src=el;sw=w||1;sh=h||1;isVideo=video;if(S.afit=='fill'&&typeof applyAF=='function')applyAF([0]);cache.clear();srcId++;autoFit=true;mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
+function setSource(el,w,h,video,note){if(src&&(src!==el||sw!=(w||1)||sh!=(h||1))){S.is=1;S.ix=0;S.iy=0;S.rot=0}src=el;sw=w||1;sh=h||1;isVideo=video;if(S.afit=='fill'&&typeof applyAF=='function')applyAF([0]);cache.clear();srcId++;autoFit=true;recDrop(null);mask=null;cutOn=false;cutKind='';cutBuilt=0;cutUI(video?'영상·웹캠에서는 누끼를 쓸 수 없어요. 이미지를 열어 주세요.':'');
  $('play').hidden=!video;$('vidEx').hidden=!video;$('play').textContent='일시정지';$('srcNote').textContent=note;
  drawThumb();thumbsSoon();dirty();if(typeof layUI=='function'){AL=Math.min(AL,EX.length);layUI()}}
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
@@ -700,7 +717,7 @@ const placed=p=>!!(p.hr>0||p.is!=1||p.ix||p.iy||p.rot||EX.length);
 function drawR(x,el,sx,sy,sw0,sh0,dx,dy,dw,dh,rot){if(!rot){x.drawImage(el,sx,sy,sw0,sh0,dx,dy,dw,dh);return}x.save();x.translate(dx+dw/2,dy+dh/2);x.rotate(rot*Math.PI/180);x.drawImage(el,sx,sy,sw0,sh0,-dw/2,-dh/2,dw,dh);x.restore()}
 function placeFr(p,a,lw=sw,lh=sh){/* a = canvas h/w ; image rect as fractions of canvas */const fit=Math.min(1,a*lw/lh),fw=fit*p.is,fh=fw*lh/lw/a;return{fx:(1-fw)/2+p.ix,fy:(1-fh)/2+p.iy,fw,fh}}
 let BOP=1,BBL='source-over';
-const GLOBK=['width','fmt','scale','dpi','hr','ow','oh','is','ix','iy','rot','ctol','cutT','cutInv','afit','snap'];
+const GLOBK=['width','fmt','scale','dpi','hr','ow','oh','is','ix','iy','rot','ctol','cutT','cutInv','csoft','afit','snap'];
 const FXK=Object.keys(DEF).filter(k=>!GLOBK.includes(k));
 const pickFx=o=>{const r={};for(const k of FXK)r[k]=Array.isArray(o[k])?[...o[k]]:o[k];return r};
 let BFX=null;const LCV=[];
@@ -709,7 +726,7 @@ function fxOf(i){return i===AL?null:i===0?BFX:(EX[i-1]&&EX[i-1].fx)}
 function paramsOf(i){const f=fxOf(i);return f?{...S,...f}:{...S}}
 function modeOf(i){const f=fxOf(i);return f?f.mode:S.mode}
 function layIds(){return[0,...EX.map((l,i)=>i+1).filter(i=>EX[i-1].vis&&EX[i-1].op>0)]}
-function setAL(i,noSave){if(i===AL&&!noSave)return;if(!noSave){const cur=pickFx(S);if(AL===0)BFX=cur;else if(EX[AL-1])EX[AL-1].fx=cur}
+function setAL(i,noSave){if(i===AL&&!noSave)return;if(brushOn)setBrush(false);if(!noSave){const cur=pickFx(S);if(AL===0)BFX=cur;else if(EX[AL-1])EX[AL-1].fx=cur}
  AL=i;const nx=i===0?BFX:EX[i-1]&&EX[i-1].fx;if(nx)Object.assign(S,JSON.parse(JSON.stringify(nx)));if(i===0)BFX=null;
  if(typeof hist!='undefined'){hist=[JSON.stringify(S)];hi=0;undoBtns()}if(typeof sync=='function')sync();dirty()}
 const cssBl=b=>b=='source-over'?'normal':b=='lighter'?'plus-lighter':b;
@@ -729,7 +746,7 @@ function renderAll(P,k,cv,svg){if(!EX.length)return render(P,k,cv,svg);
  finally{ONLY=-1;FTA=false}
  if(svg)return{svg:composeSvg(outs),info};composeLayers(cv,outs);return{info}}
 const exSig=()=>BOP+','+BBL+(BOP<1||BBL!='source-over'?S.paper:'')+'|'+EX.map(l=>[l.id,l.ver||0,l.is,l.ix,l.iy,l.rot||0,l.op,l.bl,l.vis?1:0].join(',')).join(';');
-function layBuild(l){let el=l.img;if(l.cutOn&&l.mask){const c=document.createElement('canvas');c.width=l.w;c.height=l.h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.drawImage(l.mask,0,0,l.w,l.h);x.globalCompositeOperation=l.cutInv?'source-out':'source-in';x.drawImage(l.img,0,0,l.w,l.h);el=c}
+function layBuild(l){let el=l.img;if(l.cutOn&&l.mask){const c=document.createElement('canvas');c.width=l.w;c.height=l.h;const x=c.getContext('2d');drawCut(x,l.img,l.mask,l.w,l.h,l.cutInv);el=c}
  l.mid=smallOf(el,l.w,l.h,3000);l.small=smallOf(el,l.w,l.h,1200);l.ver=(l.ver||0)+1}
 /* mip pyramid: reuse pre-halved copies instead of re-shrinking big images every frame */
 const PYR=new WeakMap();
@@ -755,19 +772,75 @@ function rawFromComp(w,h,tg){const cutEl=tg?cutC:null;if(isVideo||!RW||w>=RW&&h>
 const rawC=new Map(),cache={clear:()=>{rawC.clear();compM.clear();compGen++}};
 function getRaw(w,h){w=Math.max(1,w|0);h=Math.max(1,h|0);const tg=ONLY>0?0:cutTag();if(tg&&cutBuilt!==tg)buildCut();const key=ONLY+'#'+RW+'/'+RH+'|'+w+'x'+h+'|'+tg+'|'+(placed(PL)||ONLY>0?[PL.hr,PL.is,PL.ix,PL.iy,PL.rot].join(',')+'|'+exSig():'');if(!isVideo&&rawC.has(key)){const r=rawC.get(key);rawC.delete(key);rawC.set(key,r);return r}const r=rawFromComp(w,h,tg);r.tg=tg;if(!isVideo){rawC.set(key,r);let big=0;for(const[k,v]of rawC){if(v.w*v.h>4e5)big++}while(rawC.size>8||big>2){const k0=rawC.keys().next().value,v0=rawC.get(k0);if(v0.w*v0.h>4e5)big--;rawC.delete(k0)}}return r}
 /* ---------- background removal (mask) ---------- */
-let mask=null,maskId=-1,cutOn=false,cutKind='',cutBuilt=0,bgLib=null,ctT=0;
+/* ---------- cut core: mask clean-up maths, shared by the cut worker and the main thread ---------- */
+function cutCore(){
+ /* drop small pieces that float away from the subject; keep big pieces, pieces inside the outline and pieces close to it */
+ function frags(a,w,h){const n=w*h,id=new Int32Array(n),st=new Int32Array(n),area=[0],TH=.03;let c=0;
+  for(let s=0;s<n;s++){if(id[s]||a[s]<TH)continue;c++;let p=0,sum=0;st[p++]=s;id[s]=c;
+   while(p){const q=st[--p],x=q%w,y=q/w|0;sum+=a[q];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const r=Y*w+X;if(!id[r]&&a[r]>=TH){id[r]=c;st[p++]=r}}}
+   area.push(sum)}
+  if(c<2)return a;let m=1;for(let i=2;i<=c;i++)if(area[i]>area[m])m=i;
+  const lo=new Float32Array(h).fill(1e9),hi=new Float32Array(h).fill(-1e9),D=new Float32Array(n);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++)if(id[i]==m){if(x<lo[y])lo[y]=x;if(x>hi[y])hi[y]=x}else D[i]=1e9;
+  const env=(v,sg)=>{const P=[];for(let y=0;y<h;y++){if(Math.abs(v[y])>1e8)continue;const q=[y,v[y]*sg];while(P.length>1){const A=P[P.length-2],B=P[P.length-1];if((B[0]-A[0])*(q[1]-A[1])-(B[1]-A[1])*(q[0]-A[0])<=0)P.pop();else break}P.push(q)}
+   for(let i=0;i+1<P.length;i++){const A=P[i],B=P[i+1];for(let y=A[0];y<=B[0];y++)v[y]=(A[1]+(B[1]-A[1])*(y-A[0])/(B[0]-A[0]))*sg}};
+  env(lo,1);env(hi,-1);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){let d=D[i];if(x&&D[i-1]+1<d)d=D[i-1]+1;if(y){if(D[i-w]+1<d)d=D[i-w]+1;if(x&&D[i-w-1]+1.4<d)d=D[i-w-1]+1.4;if(x<w-1&&D[i-w+1]+1.4<d)d=D[i-w+1]+1.4}D[i]=d}
+  for(let y=h-1,i=n-1;y>=0;y--)for(let x=w-1;x>=0;x--,i--){let d=D[i];if(x<w-1&&D[i+1]+1<d)d=D[i+1]+1;if(y<h-1){if(D[i+w]+1<d)d=D[i+w]+1;if(x&&D[i+w-1]+1.4<d)d=D[i+w-1]+1.4;if(x<w-1&&D[i+w+1]+1.4<d)d=D[i+w+1]+1.4}D[i]=d}
+  const cnt=new Float64Array(c+1),ins=new Float64Array(c+1),md=new Float64Array(c+1).fill(1e9);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const k=id[i];if(!k)continue;cnt[k]++;if(x>=lo[y]&&x<=hi[y])ins[k]++;if(D[i]<md[k])md[k]=D[i]}
+  const far=.02*Math.max(w,h),kill=new Uint8Array(c+1);let any=0;for(let k=1;k<=c;k++)if(k!=m&&area[k]<.04*area[m]&&ins[k]<.5*cnt[k]&&md[k]>far)kill[k]=any=1;
+  if(!any)return a;const o=Float32Array.from(a);for(let i=0;i<n;i++)if(kill[id[i]])o[i]=0;return o}
+ /* the model leaves a faint 1-2% veil on the background: make empty really empty and solid really solid */
+ function level(a){const o=new Float32Array(a.length);for(let i=0;i<o.length;i++){const v=(a[i]-.03)/.94;o[i]=v<0?0:v>1?1:v}return o}
+ /* move the edge out (v>0) or in (v<0) by |v| px, keeping its softness; square + diamond steps make a round-ish shape */
+ function shift(a,w,h,v){v=Math.round(v);if(!v)return a;const up=v>0,r=Math.abs(v),sq=Math.round(r*.414);let A=new Float32Array(a.length),B=new Float32Array(a.length);
+  for(let i=0;i<a.length;i++)A[i]=up?a[i]:1-a[i];
+  for(let s=0;s<r;s++){const box=s<sq;
+   if(box){for(let y=0;y<h;y++)for(let x=0,i=y*w;x<w;x++,i++){let m=A[i];if(x&&A[i-1]>m)m=A[i-1];if(x<w-1&&A[i+1]>m)m=A[i+1];B[i]=m}
+    for(let y=0;y<h;y++)for(let x=0,i=y*w;x<w;x++,i++){let m=B[i];if(y&&B[i-w]>m)m=B[i-w];if(y<h-1&&B[i+w]>m)m=B[i+w];A[i]=m}}
+   else{for(let y=0;y<h;y++)for(let x=0,i=y*w;x<w;x++,i++){let m=A[i];if(x&&A[i-1]>m)m=A[i-1];if(x<w-1&&A[i+1]>m)m=A[i+1];if(y&&A[i-w]>m)m=A[i-w];if(y<h-1&&A[i+w]>m)m=A[i+w];B[i]=m}
+    const t=A;A=B;B=t}}
+  if(!up)for(let i=0;i<A.length;i++)A[i]=1-A[i];return A}
+ /* brush: k = painted back (0-255), e = painted out (0-255) */
+ function compose(a,k,e){const o=new Float32Array(a.length);for(let i=0;i<o.length;i++)o[i]=(a[i]+(1-a[i])*k[i]/255)*(1-e[i]/255);return o}
+ function blur(a,w,h,r){const t=new Float32Array(a.length),o=new Float32Array(a.length),k=2*r+1;
+  for(let y=0;y<h;y++){const p=y*w;let s=a[p]*r;for(let i=0;i<=r;i++)s+=a[p+Math.min(i,w-1)];for(let x=0;x<w;x++){t[p+x]=s/k;s+=a[p+(x+r+1<w?x+r+1:w-1)]-a[p+(x>r?x-r:0)]}}
+  const S=new Float64Array(w);for(let x=0;x<w;x++)S[x]=t[x]*r;for(let i=0;i<=r;i++){const p=Math.min(i,h-1)*w;for(let x=0;x<w;x++)S[x]+=t[p+x]}
+  for(let y=0;y<h;y++){const p=y*w,q=(y+r+1<h?y+r+1:h-1)*w,z=(y>r?y-r:0)*w;for(let x=0;x<w;x++){o[p+x]=S[x]/k;S[x]+=t[q+x]-t[z+x]}}return o}
+ /* subject colour without the background that shines through soft edges (two-pass blur fusion). RGBA overlay: opaque on soft edges, clear inside */
+ function fg(px,a,w,h){const n=w*h,out=new Uint8ClampedArray(n*4),R=[Math.max(4,Math.round(Math.max(w,h)*.035)),4];
+  /* first pass trusts only solid subject / solid background, so half-mixed pixels do not leak in */
+  const pw=f=>{const o=new Float32Array(n);for(let i=0;i<n;i++){const v=f?a[i]:1-a[i],c=v*v*v;o[i]=c*c+1e-3*v}return o},lin=f=>f?a:Float32Array.from(a,v=>1-v),WF=[pw(1),lin(1)],WB=[pw(0),lin(0)],BF=R.map((r,s)=>blur(WF[s],w,h,r)),BB=R.map((r,s)=>blur(WB[s],w,h,r));
+  for(let k=0;k<3;k++){const I=new Float32Array(n);for(let i=0;i<n;i++)I[i]=px[i*4+k]/255;let F=I,B=I;
+   for(let s=0;s<2;s++){let p=new Float32Array(n),q=new Float32Array(n);const wf=WF[s],wb=WB[s];for(let i=0;i<n;i++){p[i]=F[i]*wf[i];q[i]=B[i]*wb[i]}
+    p=blur(p,w,h,R[s]);q=blur(q,w,h,R[s]);const f=new Float32Array(n);
+    for(let i=0;i<n;i++){const u=p[i]/(BF[s][i]+1e-6),v=q[i]/(BB[s][i]+1e-6),z=u+a[i]*(I[i]-a[i]*u-(1-a[i])*v);q[i]=v;f[i]=z<0?0:z>1?1:z}F=f;B=q}
+   for(let i=0;i<n;i++)out[i*4+k]=F[i]*255+.5}
+  for(let i=0;i<n;i++)out[i*4+3]=Math.min(1,(1-a[i])*6)*255;return out}
+ /* o = {raw,px,w,h,ai}, m = {id,seq,edge,frag,k,e} */
+ function run(o,m,post){let a=o.ai?o.lv||(o.lv=level(o.raw)):o.raw;if(m.frag&&o.ai)a=o.fr||(o.fr=frags(a,o.w,o.h));if(m.edge)a=shift(a,o.w,o.h,m.edge);if(m.k)a=compose(a,m.k,m.e);
+  const u=new Uint8ClampedArray(a.length*4);for(let i=0;i<a.length;i++)u[i*4+3]=a[i]*255+.5;post({id:m.id,seq:m.seq,t:'mask',buf:u.buffer,end:!o.ai},[u.buffer]);
+  if(o.ai){const f=fg(o.px,a,o.w,o.h);post({id:m.id,seq:m.seq,t:'fg',buf:f.buffer,end:true},[f.buffer])}}
+ return{level,frags,shift,compose,fg,run}}
+/* ---------- end cut core ---------- */
+let mask=null,maskId=-1,cutOn=false,cutKind='',cutBuilt=0,ctT=0;
+let brushOn=false,brKeep=true,brSize=40,brR=null,setBrush=()=>{},brushSync=()=>{},brushPos=()=>{};const brA=document.createElement('canvas'),brT=document.createElement('canvas');
 const cutC=document.createElement('canvas'),am=document.createElement('canvas');
 const cutTag=()=>cutOn&&mask&&maskId==srcId&&!isVideo?(S.cutInv?2:1):0;
 let ONLY=-1,FTA=false;
 const tActive=s=>!!(FTA||s.cutT&&(cutTag()||EX.some(l=>l.cutOn&&l.mask)||s.hr>0||s.is!=1||s.ix||s.iy||s.rot||EX.length));
 function cutTgt(){try{return AL&&EX[AL-1]?EX[AL-1]:null}catch(e){return null}}
 function buildCut(){const tg=cutTag();if(!tg)return;PYR.delete(cutC);cutC.width=sw;cutC.height=sh;const x=cutC.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,sw,sh);
- x.imageSmoothingEnabled=true;x.drawImage(mask,0,0,sw,sh);x.globalCompositeOperation=tg==2?'source-out':'source-in';x.drawImage(src,0,0,sw,sh);x.globalCompositeOperation='source-over';cutBuilt=tg}
+ drawCut(x,src,mask,sw,sh,tg==2);cutBuilt=tg}
 function applyAlpha(x,A,gw,gh,dw,dh,crisp){if(!A)return;am.width=gw;am.height=gh;const ac=am.getContext('2d'),im=ac.createImageData(gw,gh);
- for(let i=0;i<gw*gh;i++)im.data[i*4+3]=A[i]<.5?0:255;ac.putImageData(im,0,0);x.save();x.globalCompositeOperation='destination-in';x.imageSmoothingEnabled=!crisp;x.drawImage(am,0,0,dw,dh);x.restore()}
-function cutUI(msg){const L=cutTgt(),ok=L?!!L.mask:!!(mask&&maskId==srcId);$('cutOn').checked=L?!!(L.cutOn&&L.mask):cutOn&&ok;$('cutOn').disabled=!ok;$('cutAI').disabled=$('cutColor').disabled=!L&&isVideo;$('cutInv').checked=L?!!L.cutInv:!!S.cutInv;$('cutTgt').textContent='대상: '+(L?L.name+' 레이어':'배경 (소스)')+' · 레이어 칸에서 고르기';if(msg)$('cutNote').textContent=msg;if($('w_ctol'))$('w_ctol').hidden=(L?L.cutKind:cutKind)!='color'}
+ for(let i=0;i<gw*gh;i++)im.data[i*4+3]=A.soft?A[i]*255:A[i]<.5?0:255;ac.putImageData(im,0,0);x.save();x.globalCompositeOperation='destination-in';x.imageSmoothingEnabled=!crisp;x.drawImage(am,0,0,dw,dh);x.restore()}
+function edgeUI(v){$('s_cedge').value=v;$('s_cedge').style.setProperty('--p',((v+20)/40*100)+'%');if(document.activeElement!=$('n_cedge'))$('n_cedge').value=v}
+const CUT0=$('cutNote').textContent;
+function cutUI(msg){const L=cutTgt(),ok=L?!!L.mask:!!(mask&&maskId==srcId);$('cutOn').checked=L?!!(L.cutOn&&L.mask):cutOn&&ok;$('cutOn').disabled=!ok;$('cutColor').disabled=!L&&isVideo;$('cutAI').disabled=aiBusy||!L&&isVideo;$('cutEd').hidden=!ok;{const R=cutRec(L);$('cutFragW').hidden=!(R&&R.ai);$('cutFrag').checked=!R||R.frag;edgeUI(R?R.edge:0)}$('cutInv').checked=L?!!L.cutInv:!!S.cutInv;$('cutTgt').textContent='대상: '+(L?L.name+' 레이어':'배경 (소스)')+' · 레이어 칸에서 고르기';if(msg==='')msg=CUT0;if(msg)$('cutNote').textContent=msg;if($('w_ctol'))$('w_ctol').hidden=(L?L.cutKind:cutKind)!='color'}
 function applyMask(m,kind,msg,L){if(L){if(!EX.includes(L))return;L.mask=m;L.cutKind=kind;L.cutOn=true;layBuild(L);layUI();layChanged();cutUI(msg)}else useMask(m,kind,msg)}
-function useMask(m,kind,msg){mask=m;maskId=srcId;cutKind=kind;cutOn=true;cutBuilt=0;cache.clear();autoCache.key='';cutUI(msg);sync();drawThumb();thumbsSoon();dirty()}
+function useMask(m,kind,msg){mask=m;maskId=srcId;cutKind=kind;cutOn=true;cutBuilt=0;cutVer++;cache.clear();autoCache.key='';cutUI(msg);sync();drawThumb();thumbsSoon();dirty()}
 function colorMask(el,W0,H0){const r=Math.min(1,1200/Math.max(W0,H0)),w=Math.max(1,Math.round(W0*r)),h=Math.max(1,Math.round(H0*r)),c=document.createElement('canvas');c.width=w;c.height=h;
  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(el,0,0,w,h);const im=x.getImageData(0,0,w,h),d=im.data,n=w*h;
  const bs=[[],[],[]],add=p=>{for(let j=0;j<3;j++)bs[j].push(d[p*4+j])};for(let i=0;i<w;i++){add(i);add((h-1)*w+i)}for(let j=0;j<h;j++){add(j*w);add(j*w+w-1)}
@@ -778,16 +851,71 @@ function colorMask(el,W0,H0){const r=Math.min(1,1200/Math.max(W0,H0)),w=Math.max
  while(st.length){const p=st.pop(),px=p%w,py=p/w|0;if(px>0)push(p-1);if(px<w-1)push(p+1);if(py>0)push(p-w);if(py<h-1)push(p+w)}
  const a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=seen[i]?0:1;boxBlur(a,w,h,1);for(let i=0;i<n;i++)d[i*4+3]=Math.round(a[i]*255);x.putImageData(im,0,0);
  let kept=0;for(let i=0;i<n;i++)if(!seen[i])kept++;return{c,kept:kept/n}}
-function runColor(){const L=cutTgt();if(!L&&(!src||isVideo))return;const r=L?colorMask(L.img,L.w,L.h):colorMask(src,sw,sh);applyMask(r.c,'color',r.kept>.97?'지울 배경을 거의 못 찾았어요. 허용 오차를 올리거나 AI 누끼를 써 보세요.':`배경색과 비슷한 바깥 영역을 지웠어요 (남은 부분 ${Math.round(r.kept*100)}%). 허용 오차로 조절해요.`,L)}
-async function runAI(){const L=cutTgt(),el0=L?L.img:src,W0=L?L.w:sw,H0=L?L.h:sh;if(!L&&(!src||isVideo))return;const id=srcId,btn=$('cutAI');btn.disabled=true;const say=t=>{if(L||id==srcId)$('cutNote').textContent=t};say('AI 준비 중…');
- try{bgLib=bgLib||await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
-  const r=Math.min(1,2048/Math.max(W0,H0)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(W0*r));c.height=Math.max(1,Math.round(H0*r));c.getContext('2d').drawImage(el0,0,0,c.width,c.height);
-  const blob=await blobOf(c,'image/png'),fetched={};
-  const res=await bgLib.removeBackground(blob,{model:'isnet_fp16',output:{format:'image/png'},progress:(key,cur,tot)=>{if(key.startsWith('fetch')&&tot){fetched[key]=[cur,tot];let a=0,b=0;for(const v of Object.values(fetched)){a+=v[0];b+=v[1]}say(a<b?`AI 모델 받는 중… ${Math.round(a/b*100)}% (처음 한 번만)`:'배경을 지우는 중…')}else if(key.startsWith('compute'))say('배경을 지우는 중…')}});
-  if(!L&&id!=srcId)return;const bmp=await createImageBitmap(res),m=document.createElement('canvas');m.width=bmp.width;m.height=bmp.height;m.getContext('2d').drawImage(bmp,0,0);
-  applyMask(m,'ai','AI로 배경을 지웠어요. 원래대로 보려면 누끼 적용을 끄면 돼요.',L)}
+function runColor(){const L=cutTgt();if(!L&&(!src||isVideo))return;const r=L?colorMask(L.img,L.w,L.h):colorMask(src,sw,sh),R=cutRec(L),carry=R&&!R.ai&&R.w==r.c.width&&R.h==r.c.height&&(R.edge||R.strokes.length);if(carry){R.raw=alphaOf(r.c);recSet(R)}else recDrop(L);applyMask(r.c,'color',r.kept>.97?'지울 배경을 거의 못 찾았어요. 허용 오차를 올리거나 AI 누끼를 써 보세요.':`배경색과 비슷한 바깥 영역을 지웠어요 (남은 부분 ${Math.round(r.kept*100)}%). 허용 오차로 조절해요.`,L);if(carry)recBuild(R)}
+/* ---------- AI cutout: runs in its own worker so the page never freezes; photos stay on this device ---------- */
+function aiWorker(){
+ const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/',HF='https://huggingface.co/',N=1024,sess={};let ort=null;
+ const MOD={
+  main:{url:HF+'runes/birefnet-lite-webgpu/resolve/d553b221039609f1ab170e3c2e651b59f363c98a/birefnet_lite_webgpu_fp16.onnx',size:123224205,ep:'webgpu',mean:[.485,.456,.406],std:[.229,.224,.225],logit:true},/* BiRefNet lite, MIT */
+  lite:{url:HF+'onnx-community/ormbg-ONNX/resolve/034e2d884afbab897e10e78fc5bb566b29533fd6/onnx/model_fp16.onnx',size:0,ep:'wasm',mean:[0,0,0],std:[1,1,1],logit:false}};/* ormbg, Apache-2.0 */
+ async function bytes(M){let c=null;try{c=await caches.open('ditherlab-ai-1');const r=await c.match(M.url);if(r)return await r.arrayBuffer()}catch(e){}
+  const f=await fetch(M.url);if(!f.ok)throw Error('모델 서버 응답 '+f.status);const tot=M.size||+f.headers.get('content-length')||0,rd=f.body.getReader(),parts=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;postMessage({t:'dl',n,tot})}
+  if(M.size&&n!=M.size)throw Error('모델을 끝까지 받지 못했어요');const b=new Blob(parts);try{if(c)await c.put(M.url,new Response(b))}catch(e){}return b.arrayBuffer()}
+ async function canMain(){try{if(!navigator.gpu)return false;const a=await navigator.gpu.requestAdapter();return!!a&&a.features.has('shader-f16')&&a.limits.maxStorageBuffersPerShaderStage>=8}catch(e){return false}}
+ async function go(id,px){const M=MOD[id];if(!sess[id]){if(!ort){const m=await import(ORT+'ort.webgpu.min.mjs');ort=m.default||m;ort.env.logLevel='error';ort.env.wasm.wasmPaths=ORT}sess[id]=await ort.InferenceSession.create(await bytes(M),{executionProviders:[M.ep]})}
+  postMessage({t:'run'});const s=sess[id],n=N*N,t=new Float32Array(n*3);for(let k=0;k<3;k++)for(let i=0;i<n;i++)t[k*n+i]=(px[i*4+k]/255-M.mean[k])/M.std[k];
+  const r=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',t,[1,3,N,N])}),o=r[s.outputNames[0]],v=o.data||await o.getData(),a=new Uint8ClampedArray(n*4);
+  for(let i=0;i<n;i++){const x=M.logit?1/(1+Math.exp(-v[i])):v[i];if(x!==x)throw Error('GPU 계산 오류');a[i*4+3]=x*255+.5}return a}
+ onmessage=async e=>{const{px,lite}=e.data;let id=!lite&&await canMain()?'main':'lite';
+  try{let a;try{a=await go(id,px)}catch(err){if(id=='lite')throw err;console.warn('main cutout model failed, using the light one:',err);delete sess.main;id='lite';a=await go(id,px)}
+   postMessage({t:'ok',a:a.buffer,lite:id=='lite'},[a.buffer])}catch(err){postMessage({t:'err',err:String(err&&err.message||err)})}}}
+let aiW=null,aiT=0,aiBusy=false;
+/* phones run out of memory with the big model, so they use the light one (?ai=lite forces it) */
+const aiLite=/[?&]ai=lite/.test(location.search)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1;
+function aiStop(){if(aiW){aiW.terminate();aiW=null}}
+function aiAsk(px,say){clearTimeout(aiT);if(!aiW)aiW=new Worker(URL.createObjectURL(new Blob([`(${aiWorker})()`],{type:'text/javascript'})),{type:'module'});
+ return new Promise((ok,no)=>{aiW.onmessage=e=>{const m=e.data;if(m.t=='dl')say(m.tot?`AI 모델 받는 중… ${Math.min(100,Math.round(m.n/m.tot*100))}% (처음 한 번만)`:'AI 모델 받는 중…');else if(m.t=='run')say('배경을 지우는 중…');else if(m.t=='ok')ok(m);else no(Error(m.err))};
+  aiW.onerror=e=>no(Error(e.message||'AI를 시작하지 못했어요'));aiW.postMessage({px,lite:aiLite},[px.buffer])}).then(r=>{aiT=setTimeout(aiStop,120000);return r},e=>{aiStop();throw e})}
+
+/* cut record per target (base photo or layer): AI alpha + edge setting + brush strokes -> mask canvas (mask.fg = cleaned edge colours) */
+let CUTR=null,cutVer=0,crId=0,cwk=null;const crMap=new Map();
+const cutRec=L=>L?L.cut||null:CUTR;
+function recDrop(L){const R=cutRec(L);if(R){crMap.delete(R.id);if(cwk&&cwk.postMessage)cwk.postMessage({t:'del',id:R.id})}if(L)L.cut=null;else CUTR=null;if(brushOn&&cutTgt()===(L||null))setBrush(false)}
+function cwGet(){if(cwk)return cwk;const src=`const K=(${cutCore})(),J=new Map();onmessage=e=>{const m=e.data;if(m.t=='set')J.set(m.id,m);else if(m.t=='del')J.delete(m.id);else{const o=J.get(m.id);if(o)K.run(o,m,(r,t)=>postMessage(r,t))}}`;
+ try{cwk=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));cwk.onmessage=e=>onCut(e.data)}
+ catch(e){const K=cutCore(),J=new Map();cwk={postMessage(m){if(m.t=='set')J.set(m.id,m);else if(m.t=='del')J.delete(m.id);else setTimeout(()=>{const o=J.get(m.id);if(o)K.run(o,m,onCut)},0)}}}return cwk}
+function recSet(R){cwGet().postMessage({t:'set',id:R.id,raw:R.raw,px:R.ai?R.img.getContext('2d').getImageData(0,0,R.w,R.h).data:null,w:R.w,h:R.h,ai:R.ai})}
+function recNew(L,img,raw,ai){recDrop(L);const R={id:++crId,L:L||null,img,w:img.width,h:img.height,raw,ai,edge:0,frag:true,strokes:[],nb:0,m:null,first:null,busy:false,again:false};if(L)L.cut=R;else CUTR=R;crMap.set(R.id,R);recSet(R);return R}
+function alphaOf(c){const d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,a=new Float32Array(d.length/4);for(let i=0;i<a.length;i++)a[i]=d[i*4+3]/255;return a}
+/* a colour-key mask gets a record only when its edge or brush is first used */
+function recEnsure(){const L=cutTgt();let R=cutRec(L);if(R)return R;const m=L?L.mask:maskId==srcId?mask:null;if(!m)return null;const c=document.createElement('canvas');c.width=m.width;c.height=m.height;c.getContext('2d',{willReadFrequently:true}).drawImage(L?L.img:src,0,0,c.width,c.height);R=recNew(L,c,alphaOf(m),false);R.m=m;return R}
+function strokeDraw(x,s,from){x.lineCap=x.lineJoin='round';x.lineWidth=s.r*2;const P=s.p,i0=Math.max(0,(from||0)-1);x.beginPath();x.arc(P[i0][0],P[i0][1],s.r,0,7);x.fill();if(P.length<2)return;x.beginPath();x.moveTo(P[i0][0],P[i0][1]);for(let i=i0+1;i<P.length;i++)x.lineTo(P[i][0],P[i][1]);x.stroke()}
+function recBuild(R){if(R.busy){R.again=true;return}R.busy=true;R.again=false;let k=null,e=null;
+ if(R.strokes.length){const mk=()=>{const c=document.createElement('canvas');c.width=R.w;c.height=R.h;return c.getContext('2d',{willReadFrequently:true})},K=mk(),E=mk();
+  for(const s of R.strokes){for(const[x,on]of[[K,s.k],[E,!s.k]]){x.globalCompositeOperation=on?'source-over':'destination-out';strokeDraw(x,s)}}
+  const al=x=>{const d=x.getImageData(0,0,R.w,R.h).data,a=new Uint8Array(R.w*R.h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3];return a};k=al(K);e=al(E)}
+ cwGet().postMessage({t:'build',id:R.id,seq:R.strokes.length,edge:R.edge,frag:R.frag,k,e},k?[k.buffer,e.buffer]:[])}
+function onCut(m){const R=crMap.get(m.id);if(!R||cutRec(R.L)!==R)return;const c=document.createElement('canvas');c.width=R.w;c.height=R.h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.buf),R.w,R.h),0,0);
+ if(m.t=='mask'){R.m=c;R.nb=m.seq}else R.m.fg=c;
+ if(R.first!=null){const t=R.first;R.first=null;applyMask(R.m,R.ai?'ai':'color',t,R.L)}
+ else if(R.L){R.L.mask=R.m;layBuild(R.L);layUI();layChanged()}
+ else{mask=R.m;cutBuilt=0;cutVer++;cache.clear();autoCache.key='';drawThumb();thumbsSoon();dirty()}
+ if(brushOn&&brR===R)brushSync();if(m.end){R.busy=false;if(R.again)recBuild(R)}}
+/* photo + mask -> cutout; soft edge pixels take the cleaned colour so the old background does not show through */
+function drawCut(x,el,m,w,h,inv){x.imageSmoothingEnabled=true;x.globalCompositeOperation='source-over';
+ if(!inv&&m.fg){x.imageSmoothingQuality='high';x.drawImage(el,0,0,w,h);x.drawImage(m.fg,0,0,w,h);x.globalCompositeOperation='destination-in';x.drawImage(m,0,0,w,h)}
+ else{x.drawImage(m,0,0,w,h);x.globalCompositeOperation=inv?'source-out':'source-in';x.drawImage(el,0,0,w,h)}x.globalCompositeOperation='source-over'}
+async function runAI(){const L=cutTgt(),el0=L?L.img:src,W0=L?L.w:sw,H0=L?L.h:sh;if(aiBusy||!L&&(!src||isVideo))return;const id=srcId,here=()=>L?EX.includes(L):id==srcId;aiBusy=true;cutUI();
+ let said='';const say=t=>{if(here()&&cutTgt()===L)$('cutNote').textContent=said=t};say('AI 준비 중…');
+ try{const r=Math.min(1,2048/Math.max(W0,H0)),mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';return[c,x]};
+  const[c,cx]=mk(Math.max(1,Math.round(W0*r)),Math.max(1,Math.round(H0*r)));cx.drawImage(el0,0,0,c.width,c.height);const[q,qx]=mk(1024,1024);qx.drawImage(c,0,0,1024,1024);
+  const res=await aiAsk(qx.getImageData(0,0,1024,1024).data,say);if(!here())return;
+  const a=new Uint8ClampedArray(res.a);let top=0;for(let i=3;i<a.length;i+=4)if(a[i]>top)top=a[i];if(top<128){say('피사체를 찾지 못했어요. 배경색 지우기를 써 보세요.');return}
+  qx.putImageData(new ImageData(a,1024,1024),0,0);const[m,mx]=mk(c.width,c.height);mx.drawImage(q,0,0,m.width,m.height);
+  const R=recNew(L,c,alphaOf(m),true);R.first=res.lite?'이 기기에서는 가벼운 예비 모델로 지웠어요. 덜 정확할 수 있으니 브러시로 다듬어 보세요.':'AI로 배경을 지웠어요. 틀린 곳은 브러시로 고칠 수 있어요.';recBuild(R)}
  catch(e){console.error(e);say('AI 배경 제거에 실패했어요 ('+(e&&e.message||'오류')+'). 인터넷 연결을 확인하거나 배경색 지우기를 써 보세요.')}
- finally{btn.disabled=isVideo}}
+ finally{aiBusy=false;cutUI();if(!here()&&$('cutNote').textContent===said)cutUI('')}}
 
 /* ---------- preprocessing ---------- */
 function boxBlur(a,w,h,r){r=Math.max(1,Math.round(r));const t=new Float32Array(a.length),d=2*r+1;
@@ -803,7 +931,10 @@ function prep(raw,s,cellOut){const{w,h}=raw,n=w*h,R=Float32Array.from(raw.R),G=F
  if(s.detail>0){const bl=Float32Array.from(L);boxBlur(bl,w,h,1);for(let i=0;i<n;i++){const d=s.detail*(L[i]-bl[i]);L[i]=clamp(L[i]+d);R[i]=clamp(R[i]+d);G[i]=clamp(G[i]+d);B[i]=clamp(B[i]+d)}}
  if(s.grain>0){const Rn=rng(99);for(let i=0;i<n;i++){const d=(Rn()-.5)*s.grain;L[i]=clamp(L[i]+d);R[i]=clamp(R[i]+d);G[i]=clamp(G[i]+d);B[i]=clamp(B[i]+d)}}
  if(s.inv)for(let i=0;i<n;i++){L[i]=1-L[i];R[i]=1-R[i];G[i]=1-G[i];B[i]=1-B[i]}
- const A=raw.A||null;if(A){const pv=hex2(s.paper),pl=lum3(...pv);for(let i=0;i<n;i++)if(A[i]<.5){R[i]=pv[0];G[i]=pv[1];B[i]=pv[2];L[i]=pl}}
+ let A=raw.A||null;if(A){const pv=hex2(s.paper),pl=lum3(...pv),sf=s.csoft!==false,lim=sf?.04:.5;
+  /* soft edges: pixel effects scatter the edge as dots (blue noise); the others get A as an amount and draw thinner marks */
+  if(sf){const dots=s.mode=='dither'||s.mode=='grain',M=MAT.blue,Z=new Float32Array(n);for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const v=clamp((A[i]-.08)/.84);Z[i]=dots?(v>M[(y&63)*64+(x&63)]?1:0):v}Z.soft=true;A=Z}
+  for(let i=0;i<n;i++)if(A[i]<lim){R[i]=pv[0];G[i]=pv[1];B[i]=pv[2];L[i]=pl}}
  return{w,h,R,G,B,L,A}}
 
 /* ---------- quantizers ---------- */
@@ -944,7 +1075,7 @@ function render(s,k,cv,svg){
   const screen=(angle,valueAt,fill)=>{const th=angle*Math.PI/180,co=Math.cos(th),si=Math.sin(th),dg=Math.hypot(W,H)/2+st,R2=rng(7);
    for(let v=-dg,row=0;v<=dg;v+=st,row++){const off=s.grid=='benday'&&(row&1)?st/2:0;
     for(let u=-dg+off;u<=dg;u+=st){let cx=W/2+u*co-v*si,cy=H/2+u*si+v*co;if(cx<-st||cy<-st||cx>W+st||cy>H+st)continue;
-     if(sm.A&&sm.A(cx,cy)<.5)continue;const a=valueAt(cx,cy);let jx=0,jy=0,js=1;if(s.noise){jx=(R2()-.5)*s.noise*st;jy=(R2()-.5)*s.noise*st;js=1+(R2()-.5)*s.noise}
+     const sf=D.A&&D.A.soft,al=sm.A?sm.A(cx,cy):1;if(al<(sf?.04:.5))continue;const a=valueAt(cx,cy)*(sf?al:1);let jx=0,jy=0,js=1;if(s.noise){jx=(R2()-.5)*s.noise*st;jy=(R2()-.5)*s.noise*st;js=1+(R2()-.5)*s.noise}
      if(a<=s.hcut||a<=0.002)continue;const d=st*(s.dmin+(s.dmax-s.dmin)*Math.sqrt(a))*js;if(d<.3)continue;const c=fill(cx,cy);cx+=jx;cy+=jy;
      if(s.round>=.98)pen.circle(cx,cy,d/2,c);else pen.poly(rrect(cx,cy,d/2,d/2,th,s.round*d/2),c)}}};
   if(col=='cmyk'){const K=p=>1-Math.max(sm.R(...p),sm.G(...p),sm.B(...p)),ch=(p,f)=>{const k=K(p);return k>=.999?0:(1-f(...p)-k)/(1-k)};
@@ -953,7 +1084,7 @@ function render(s,k,cv,svg){
   else{const cf=colorOf(D,sm);screen(s.hang,(px,py)=>amt(sm.L(px,py)),cf);pen.flush()}}
  else if(s.mode=='stipple'){const st=s.sstep,gw=Math.ceil(W/st),gh=Math.ceil(H/st),D=prep(getRaw(gw,gh),s,st),cell=st;
   const sm={R:sampler(D.R,gw,gh,cell),G:sampler(D.G,gw,gh,cell),B:sampler(D.B,gw,gh,cell)},cf=colorOf(D,sm),tries=Math.ceil(s.density),ps=s.density/tries;info.grid=`${gw}×${gh} 격자`;mA=D.A;mgw=gw;mgh=gh;mcell=cell;
-  for(let y=0;y<gh;y++)for(let x0=0;x0<gw;x0++){if(D.A&&D.A[y*gw+x0]<.5){Rn();Rn();Rn();Rn();continue}const a=amt(D.L[y*gw+x0]),p=Math.pow(a,s.spow)*ps;
+  for(let y=0;y<gh;y++)for(let x0=0;x0<gw;x0++){const sf=D.A&&D.A.soft,al=D.A?D.A[y*gw+x0]:1;if(al<(sf?.04:.5)){Rn();Rn();Rn();Rn();continue}const a=amt(D.L[y*gw+x0]),p=Math.pow(a,s.spow)*ps*(sf?al:1);
    for(let t=0;t<tries;t++){const r1=Rn(),r2=Rn(),r3=Rn(),r4=Rn();if(a<=s.scut||r1>=p)continue;
     const cx=(x0+.5+(r2-.5)*s.jitter)*st,cy=(y+.5+(r3-.5)*s.jitter)*st,d=st*(s.smin+(s.smax-s.smin)*a)*(.7+.6*r4);if(d<.2)continue;const c=cf(cx,cy);
     if(s.shape=='square')pen.rect(cx-d/2,cy-d/2,d,d,c);else pen.circle(cx,cy,d/2,c)}}
@@ -963,7 +1094,7 @@ function render(s,k,cv,svg){
   const th=s.lang*Math.PI/180,co=Math.cos(th),si=Math.sin(th),dg=Math.hypot(W,H)/2+st,du=Math.max(1,st/3),kw=2*Math.PI*s.wfreq/Math.hypot(W,H),A=s.wave*st,inb=(x,y)=>x>=-st&&y>=-st&&x<=W+st&&y<=H+st;
   for(let v=-dg;v<=dg;v+=st){const top=[],bot=[];let prev=null;
    for(let u=-dg;u<=dg+du;u+=du){const vv=v+A*Math.sin(u*kw),cx=W/2+u*co-vv*si,cy=H/2+u*si+vv*co;if(!inb(cx,cy)){prev=null;continue}
-    const a=amt(sm.L(cx,cy)),t=a<=s.lcut||(sm.A&&sm.A(cx,cy)<.5)?0:st*(s.lmin+(s.lmax-s.lmin)*a)/2,nx=-si*t,ny=co*t;
+    const a=amt(sm.L(cx,cy)),sf=D.A&&D.A.soft,al=sm.A?sm.A(cx,cy):1,t=a<=s.lcut||al<(sf?.04:.5)?0:st*(s.lmin+(s.lmax-s.lmin)*a)/2*(sf?al:1),nx=-si*t,ny=co*t;
     if(col=='mono'){top.push(cx+nx,cy+ny);bot.push(cx-nx,cy-ny)}
     else{if(prev&&(t>.05||prev[2]>.05))pen.poly([prev[0]+prev[3],prev[1]+prev[4],cx+nx,cy+ny,cx-nx,cy-ny,prev[0]-prev[3],prev[1]-prev[4]],cf(cx,cy));prev=[cx,cy,t,nx,ny]}}
    if(col=='mono'&&top.length>2){const pts=top.slice();for(let i=bot.length-2;i>=0;i-=2)pts.push(bot[i],bot[i+1]);pen.poly(pts,s.ink)}}
@@ -973,9 +1104,9 @@ function render(s,k,cv,svg){
 function asciiGrid(s,W,H0,col,amt){const cols=Math.round(s.cols),cw=W/cols,chh=cw/s.aspect,rows=Math.max(1,Math.round(H0/chh)),D=prep(getRaw(cols,rows),s,cw),cs=[...(s.chars||' #')],n=cs.length;
  let pal=null,near=null;if(col=='palette'||col=='auto'){pal=getPal(s,D);near=nearestFn(pal)}
  const lines=[],cols2=[];
- for(let y=0;y<rows;y++){let line='';const lc=[];for(let x=0;x<cols;x++){const i=y*cols+x;let v=amt(D.L[i]);
+ for(let y=0;y<rows;y++){let line='';const lc=[];for(let x=0;x<cols;x++){const i=y*cols+x;const sf=D.A&&D.A.soft;let v=amt(D.L[i])*(sf?D.A[i]:1);
    if(s.adith&&n>1)v+=((MAT.bayer4[(y%4)*4+x%4])-.5)/(n-1);
-   line+=D.A&&D.A[i]<.5?' ':cs[Math.max(0,Math.min(n-1,Math.round(clamp(v)*(n-1))))];
+   line+=D.A&&D.A[i]<(sf?.04:.5)?' ':cs[Math.max(0,Math.min(n-1,Math.round(clamp(v)*(n-1))))];
    lc.push(col=='mono'?s.ink:pal?toHex(...pal[near(D.R[i],D.G[i],D.B[i])]):toHex(D.R[i],D.G[i],D.B[i]))}
   lines.push(line);cols2.push(lc)}
  if(s.border){const top='┌'+'─'.repeat(cols)+'┐',bot='└'+'─'.repeat(cols)+'┘';for(let y=0;y<rows;y++){lines[y]='│'+lines[y]+'│';cols2[y].unshift(s.ink);cols2[y].push(s.ink)}
@@ -1002,7 +1133,7 @@ function renderAscii(s,k,cv,svg,W,H0,col,amt){const g=asciiGrid(s,W,H0,col,amt),
   for(let y=0;y<g.rows;y++)for(let i=0;i<g.cols;i++){const hx=g.colors[y][i]||s.ink,o=(y*g.cols+i)*4,v=parseInt(hx.slice(1,7),16);d[o]=v>>16&255;d[o+1]=v>>8&255;d[o+2]=v&255;d[o+3]=255}
   cx.putImageData(id,0,0);gx.imageSmoothingEnabled=false;gx.drawImage(C,0,0,g.cols*cwk,g.rows*chk)}
  gx.globalCompositeOperation='source-over';x.drawImage(G,0,0);
- if(!tActive(s))return{info}}
+ return{info}}
 
 /* ---------- main loop ---------- */
 const out=$('out'),orig=$('orig'),view=$('view'),vp=$('vp');
@@ -1078,7 +1209,7 @@ let zs=1,tx=0,ty=0,autoFit=true;
 const OW=()=>out.width/pf,OH=()=>out.height/pf;
 function fitScale(){const r=vp.getBoundingClientRect();return Math.min((r.width-(r.width<600?16:32))/OW(),(r.height-(mPhone.matches?72:96))/OH())}
 function layout(){const r=vp.getBoundingClientRect();if(autoFit){zs=Math.max(.02,fitScale());tx=(r.width-OW()*zs)/2;ty=56+(r.height-56-OH()*zs)/2-4}
- view.style.width=OW()+'px';view.style.height=OH()+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;if(typeof placeUI=='function'&&placeOn)placeUI();view.classList.toggle('px',zs>1.01);view.classList.toggle('alpha',showFx&&tActive(S));
+ view.style.width=OW()+'px';view.style.height=OH()+'px';view.style.transform=`translate(${tx}px,${ty}px) scale(${zs})`;if(typeof placeUI=='function'&&placeOn)placeUI();if(brushOn)brushPos();view.classList.toggle('px',zs>1.01);view.classList.toggle('alpha',showFx&&tActive(S));
  $('z100').textContent=Math.round(zs*100)+'%';
  orig.style.visibility=!showFx?'visible':split?'visible':'hidden';orig.style.clipPath=split&&showFx?`inset(0 ${(1-splitPos)*100}% 0 0)`:'none';
  const sl=$('splitline');sl.style.display=split&&showFx?'block':'none';sl.style.left=(tx+OW()*zs*splitPos-1)+'px'}
@@ -1116,11 +1247,11 @@ function scaled(p,f){const q={...p,width:Math.round(p.width*f)};for(const k of['
 let thumbJob=0,thumbKey=[];
 function drawThumbs(){if(!src)return;const job=++thumbJob,btns=[...$('presets').querySelectorAll('button')],all=allPresets();let i=0;
  const step=()=>{if(job!==thumbJob)return;const t0=performance.now(),lt=lastText;
-  while(i<btns.length&&performance.now()-t0<10){const p={...DEF,...all[i],cutT:S.cutT,cutInv:S.cutInv},k=srcId+'|'+cutTag()+'|'+JSON.stringify(p);
+  while(i<btns.length&&performance.now()-t0<10){const p={...DEF,...all[i],cutT:S.cutT,cutInv:S.cutInv,csoft:S.csoft},k=srcId+'|'+cutVer+'|'+cutTag()+'|'+JSON.stringify(p);
    if(thumbKey[i]!==k){const q=scaled(p,150/p.width);try{render(q,1,btns[i].querySelector('canvas'),false);thumbKey[i]=k}catch(e){}}i++}
   lastText=lt;if(i<btns.length)setTimeout(step,16)};
  step()}
-function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,rot:S.rot,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv,afit:S.afit,snap:S.snap};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
+function applyPreset(p){const keep={width:S.width,fmt:S.fmt,scale:S.scale,dpi:S.dpi,hr:S.hr,ow:S.ow,oh:S.oh,is:S.is,ix:S.ix,iy:S.iy,rot:S.rot,custom:S.custom,ctol:S.ctol,cutT:S.cutT,cutInv:S.cutInv,csoft:S.csoft,afit:S.afit,snap:S.snap};S={...DEF,...p,...keep,...(p.custom?{custom:p.custom}:{})};delete S.n;if(p.width)S.width=p.width;sync();dirty();commit()}
 
 /* ---------- UI building ---------- */
 for(const[k,o]of Object.entries(SL)){const u=o.u||1,el=document.createElement('div');el.className='sl';el.id='w_'+k;
@@ -1143,20 +1274,20 @@ function sync(){
  const col=effColor(S);$('inkW').style.visibility=col=='mono'||S.mode=='ascii'&&S.border?'visible':'hidden';
  $('palW').hidden=col!='palette';$('autoW').hidden=col!='auto';
  $('palSel').value=S.pal;$('sw').innerHTML=curPal().map((c,i)=>`<button data-i="${i}" style="background:${esc(c)}" title="${esc(c)}" aria-label="색 ${i+1} ${esc(c)}"></button>`).join('');
- $('ink').value=S.ink;$('paper').value=S.paper;$('inv').checked=!!S.inv;$('adith').checked=!!S.adith;$('border').checked=!!S.border;$('serp').checked=!!S.serp;$('comment').value=S.comment;$('cutT').checked=!!S.cutT;if($('afit'))$('afit').value=S.afit||'fit';if($('snap'))$('snap').checked=S.snap!==false;{const L=cutTgt();$('cutInv').checked=L?!!L.cutInv:!!S.cutInv}
+ $('ink').value=S.ink;$('paper').value=S.paper;$('inv').checked=!!S.inv;$('adith').checked=!!S.adith;$('border').checked=!!S.border;$('serp').checked=!!S.serp;$('comment').value=S.comment;$('cutT').checked=!!S.cutT;$('csoft').checked=S.csoft!==false;if($('afit'))$('afit').value=S.afit||'fit';if($('snap'))$('snap').checked=S.snap!==false;{const L=cutTgt();$('cutInv').checked=L?!!L.cutInv:!!S.cutInv}
  if(document.activeElement!=$('chars'))$('chars').value=S.chars;
  const ci=CHARS.findIndex(c=>c[1]==S.chars);$('charSel').value=ci<0?'x':String(ci);
  $('asciiEx').hidden=S.mode!='ascii';$('copyTxt').disabled=S.mode!='ascii';
  const F=S.fmt.toUpperCase();{const[ow,oh]=outWH();$('export').textContent=`${F} ${ow}×${oh} 내보내기`;$('sizeInfo').textContent=sizeText()}
  store('dl2.s',AL&&BFX?{...S,...BFX}:S);undoBtns()}
-function set(k,v){lastInput=performance.now();S[k]=v;if(k=='mode'&&typeof layUI=='function'&&EX.length)setTimeout(layUI,0);if(k=='width'||k=='scale'){S.ow=S.oh=0}sync();dirty();commitSoon();if(k=='ctol'&&(cutTgt()?cutTgt().cutKind:cutKind)=='color'){clearTimeout(ctT);ctT=setTimeout(runColor,120)}if(k=='cutInv'){cache.clear();drawThumb();thumbsSoon()}if(k=='cutT')thumbsSoon()}
+function set(k,v){lastInput=performance.now();S[k]=v;if(k=='mode'&&typeof layUI=='function'&&EX.length)setTimeout(layUI,0);if(k=='width'||k=='scale'){S.ow=S.oh=0}sync();dirty();commitSoon();if(k=='ctol'&&(cutTgt()?cutTgt().cutKind:cutKind)=='color'){clearTimeout(ctT);ctT=setTimeout(runColor,120)}if(k=='cutInv'){cache.clear();drawThumb();thumbsSoon()}if(k=='cutT'||k=='csoft')thumbsSoon();if(k=='cutInv'&&brushOn)brushSync()}
 
 document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=g.dataset.k,v=b.dataset.v;set(k,typeof DEF[k]=='number'?+v:v)}));
 $('algos').onclick=e=>{const b=e.target.closest('button');if(b)set('algo',b.dataset.v)};
 $('ink').oninput=e=>set('ink',e.target.value);$('paper').oninput=e=>set('paper',e.target.value);
 $('swapC').onclick=()=>{const a=S.ink;S.ink=S.paper;S.paper=a;sync();dirty();commit()};
-for(const id of['inv','adith','border','serp','cutT','cutInv'])$(id).onchange=e=>set(id,e.target.checked);
-$('cutInv').onchange=e=>{const L=cutTgt();if(L){L.cutInv=e.target.checked;layBuild(L);layUI();layChanged();return}set('cutInv',e.target.checked)};
+for(const id of['inv','adith','border','serp','cutT','cutInv','csoft'])$(id).onchange=e=>set(id,e.target.checked);
+$('cutInv').onchange=e=>{const L=cutTgt();if(L){L.cutInv=e.target.checked;layBuild(L);layUI();layChanged();if(brushOn)brushSync();return}set('cutInv',e.target.checked)};
 $('cutAI').onclick=runAI;$('cutColor').onclick=runColor;
 $('cutOn').onchange=e=>{const L=cutTgt();if(L){L.cutOn=e.target.checked&&!!L.mask;layBuild(L);layUI();layChanged();cutUI();return}cutOn=e.target.checked&&!!mask;cache.clear();autoCache.key='';cutUI();drawThumb();thumbsSoon();dirty()};
 $('comment').onchange=e=>set('comment',e.target.value);
@@ -1286,13 +1417,13 @@ function placeUI(){$('placeBtn').classList.toggle('on',placeOn);const T=lyT(AL),
  plEl.hidden=!placeOn||!src;if(plEl.hidden)return;const W=OW()*zs,H=OH()*zs;
  plEl.style.left=(tx+r.fx*W)+'px';plEl.style.top=(ty+r.fy*H)+'px';plEl.style.width=(r.fw*W)+'px';plEl.style.height=(r.fh*H)+'px';plEl.style.transform=T.rot?`rotate(${T.rot}deg)`:'';
  const[ow,oh]=outWH();$('placeTag').textContent=`${Math.round(r.fw*ow)}×${Math.round(r.fh*oh)}px · ${Math.round(T.is*100)}%`}
-function setPlace(v){placeOn=v;placeUI();if(v)note(isTouch()?'끌어서 이동 · 두 손가락 크기 · 두 번 탭 끝':'끌어 옮기고 모서리로 크기 조절 · 더블클릭·Esc·V로 끝내기')}
+function setPlace(v){if(v&&brushOn)setBrush(false);placeOn=v;placeUI();if(v)note(isTouch()?'끌어서 이동 · 두 손가락 크기 · 두 번 탭 끝':'끌어 옮기고 모서리로 크기 조절 · 더블클릭·Esc·V로 끝내기')}
 $('placeBtn').onclick=()=>setPlace(!placeOn);
 function hitLayer(e){const vr=vp.getBoundingClientRect(),x=(e.clientX-vr.left-tx)/(OW()*zs),y=(e.clientY-vr.top-ty)/(OH()*zs);
  for(let i=EX.length;i>=1;i--){const l=EX[i-1];if(!l.vis)continue;const r=frOf(i),W0=OW(),H0=OH(),a=-(l.rot||0)*Math.PI/180,dx=(x-r.fx-r.fw/2)*W0,dy=(y-r.fy-r.fh/2)*H0,lx=dx*Math.cos(a)-dy*Math.sin(a),ly=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(lx)<=r.fw*W0/2&&Math.abs(ly)<=r.fh*H0/2)return i}
  return x>=0&&x<=1&&y>=0&&y<=1?0:-1}
 let dblT=0;const isTouch=()=>matchMedia('(pointer:coarse)').matches;
-function dblHit(e){if(!src||e.target.id=='splitline')return;if(performance.now()-dblT<500)return;dblT=performance.now();e.preventDefault();
+function dblHit(e){if(!src||brushOn||e.target.id=='splitline')return;if(performance.now()-dblT<500)return;dblT=performance.now();e.preventDefault();
  if(placeOn&&e.target.closest&&e.target.closest('#place')){setPlace(false);return}
  const h=hitLayer(e);if(h<0){if(placeOn)setPlace(false);return}setAL(h);layUI();setPlace(true)}
 vp.addEventListener('dblclick',dblHit);
@@ -1405,7 +1536,7 @@ function syncRot(){const r=Math.round(lyT(AL).rot||0);$('layRot').value=r;if(doc
 function setRot(v,done){v=Math.max(-180,Math.min(180,+v||0));lyT(AL).rot=v;syncRot();placeSet(lyT(AL).is,lyT(AL).ix,lyT(AL).iy,done)}
 $('layRot').oninput=e=>setRot(e.target.value,false);$('layRot').onchange=e=>setRot(e.target.value,true);$('layRot').ondblclick=()=>setRot(0,true);
 $('layRotV').onchange=e=>setRot(e.target.value,true);;
-function layDel(){if(!AL)return;EX.splice(AL-1,1);setAL(Math.min(AL,EX.length),true);layUI();layChanged();placeUI()}
+function layDel(){if(!AL)return;recDrop(EX[AL-1]);EX.splice(AL-1,1);setAL(Math.min(AL,EX.length),true);layUI();layChanged();placeUI()}
 $('layDel').onclick=layDel;
 $('layUp').onclick=()=>{if(!AL||AL==EX.length)return;const t=EX[AL-1];EX[AL-1]=EX[AL];EX[AL]=t;AL++;layUI();layChanged()};
 $('layDn').onclick=()=>{if(AL<=1)return;const t=EX[AL-1];EX[AL-1]=EX[AL-2];EX[AL-2]=t;AL--;layUI();layChanged()};
@@ -1488,7 +1619,41 @@ addEventListener('keydown',e=>{const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCas
  if(mod&&k=='z'){e.preventDefault();go(e.shiftKey?1:-1);return}
  if(mod&&k=='y'){e.preventDefault();go(1);return}
  if(mod)return;
- if(k=='e')setFx(!showFx);else if(k=='c')setSplit(!split);else if(k=='f'){autoFit=true;layout()}else if(k=='0')$('z100').click();else if(k=='+'||k=='=')zoomAt(1.25);else if(k=='-')zoomAt(.8);else if(k=='escape')$('modal').hidden=true});
+ if(k=='e')setFx(!showFx);else if(k=='c')setSplit(!split);else if(k=='f'){autoFit=true;layout()}else if(k=='0')$('z100').click();else if(k=='+'||k=='=')zoomAt(1.25);else if(k=='-')zoomAt(.8);else if(k=='b')setBrush(true);else if(k=='escape')$('modal').hidden=true});
+
+/* ---------- cutout brush: paint back / paint out on the photo itself ---------- */
+{const pad=$('brushPad');let st=null,pan=false;
+ const at=e=>{const v=vp.getBoundingClientRect(),r=frOf(AL),W=OW()*zs,H=OH()*zs,a=-(lyT(AL).rot||0)*Math.PI/180,dx=e.clientX-v.left-tx-(r.fx+r.fw/2)*W,dy=e.clientY-v.top-ty-(r.fy+r.fh/2)*H;
+  return[((dx*Math.cos(a)-dy*Math.sin(a))/(r.fw*W)+.5)*brR.w,((dx*Math.sin(a)+dy*Math.cos(a))/(r.fh*H)+.5)*brR.h]};
+ const inv=()=>brR.L?!!brR.L.cutInv:!!S.cutInv;
+ const live=(s,from)=>{const x=brA.getContext('2d');x.globalCompositeOperation=s.k?'source-over':'destination-out';strokeDraw(x,s,from);x.globalCompositeOperation='source-over'};
+ const paint=()=>{const w=brR.w,h=brR.h,t=brT.getContext('2d'),x=$('brushC').getContext('2d');t.globalCompositeOperation='source-over';t.clearRect(0,0,w,h);t.fillStyle='#ff2d55';t.fillRect(0,0,w,h);t.globalCompositeOperation=inv()?'destination-in':'destination-out';t.drawImage(brA,0,0);
+  x.globalAlpha=1;x.clearRect(0,0,w,h);x.drawImage(brR.img,0,0);x.globalAlpha=.62;x.drawImage(brT,0,0);x.globalAlpha=1};
+ let raf=0;const soon=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(brushOn)paint()})};
+ brushSync=()=>{for(const c of[brA,brT,$('brushC')])if(c.width!=brR.w||c.height!=brR.h){c.width=brR.w;c.height=brR.h}
+  const x=brA.getContext('2d');x.globalCompositeOperation='source-over';x.clearRect(0,0,brR.w,brR.h);x.drawImage(brR.m,0,0);for(const s of brR.strokes.slice(brR.nb))live(s);if(st)live(st);$('brUndo').disabled=!brR.strokes.length;soon()};
+ brushPos=()=>{const r=frOf(AL),W=OW()*zs,H=OH()*zs,c=$('brushC').style;c.left=(tx+r.fx*W)+'px';c.top=(ty+r.fy*H)+'px';c.width=(r.fw*W)+'px';c.height=(r.fh*H)+'px';c.transform=lyT(AL).rot?`rotate(${lyT(AL).rot}deg)`:''};
+ const cur=e=>{const v=vp.getBoundingClientRect(),c=$('brushCur');c.hidden=e.pointerType=='touch'&&!st||pan;c.style.cssText=`width:${brSize}px;height:${brSize}px;transform:translate(${e.clientX-v.left-brSize/2}px,${e.clientY-v.top-brSize/2}px)`;c.className=brKeep?'':'del'};
+ const tool=()=>{$('brKeep').classList.toggle('on',brKeep);$('brErase').classList.toggle('on',!brKeep);const s=$('brSize');s.value=brSize;s.style.setProperty('--p',((brSize-4)/(200-4)*100)+'%');$('brSizeV').textContent=brSize+'px';$('brushCur').className=brKeep?'':'del'};
+ setBrush=v=>{if(v){const R=recEnsure();if(!R||!R.m){note('먼저 AI 누끼나 배경색으로 배경을 지워 주세요.');return}if(placeOn)setPlace(false);const L=cutTgt();if(L?!L.cutOn:!cutOn)$('cutOn').click();brR=R;brushOn=true;st=null;pan=false;brushPos();brushSync();tool();if(document.activeElement)document.activeElement.blur()}
+  else{brushOn=false;st=null;brR=null}
+  pad.hidden=!brushOn;$('brushCur').hidden=true;$('brBox').hidden=!brushOn;$('brBtn').classList.toggle('on',brushOn);$('brBtn').textContent=brushOn?'브러시 끝내기':'브러시로 고치기'};
+ const undo=()=>{if(brR.strokes.length){brR.strokes.pop();recBuild(brR)}};
+ const cancel=()=>{if(st){st=null;brushSync()}};
+ pad.addEventListener('pointerdown',e=>{if(pan||e.button==1)return;e.stopPropagation();e.preventDefault();if(e.button||st)return;pad.setPointerCapture(e.pointerId);const k=brR.w/(frOf(AL).fw*OW()*zs);st={k:brKeep!==inv(),r:Math.max(.5,brSize/2*k),p:[at(e)],id:e.pointerId};live(st);cur(e);soon()});
+ pad.addEventListener('pointermove',e=>{cur(e);if(!st||e.pointerId!=st.id)return;const n=st.p.length;for(const q of e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e])st.p.push(at(q));live(st,n);soon()});
+ pad.addEventListener('pointerup',e=>{if(!st||e.pointerId!=st.id)return;const{k,r,p}=st;st=null;brR.strokes.push({k,r,p});$('brUndo').disabled=false;recBuild(brR);if(e.pointerType=='touch')$('brushCur').hidden=true});
+ pad.addEventListener('pointercancel',cancel);pad.addEventListener('pointerleave',()=>{if(!st)$('brushCur').hidden=true});
+ vp.addEventListener('pointerdown',e=>{if(brushOn&&st&&e.pointerType=='touch'&&e.pointerId!=st.id)cancel()},true);/* second finger = zoom, not paint */
+ $('brBtn').onclick=()=>setBrush(!brushOn);$('brKeep').onclick=()=>{brKeep=true;tool()};$('brErase').onclick=()=>{brKeep=false;tool()};$('brUndo').onclick=undo;$('brSize').oninput=e=>{brSize=+e.target.value;tool()};
+ addEventListener('keydown',e=>{const t=e.target;if(!brushOn||t.tagName=='TEXTAREA'||t.tagName=='SELECT'||t.tagName=='INPUT'&&!/range|checkbox/.test(t.type)||!$('sizeModal').hidden)return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(mod&&k=='z'){if(!e.shiftKey)undo()}else if(mod)return;else if(k=='escape'||k=='b')setBrush(false);else if(k=='x'){brKeep=!brKeep;tool()}else if(k=='['||k==']'){brSize=Math.max(4,Math.min(200,Math.round(k=='['?brSize/1.25:brSize*1.25)));tool()}else if(k==' '){pan=true;$('brushCur').hidden=true}else return;
+  e.preventDefault();e.stopImmediatePropagation()},true);
+ addEventListener('keyup',e=>{if(e.key==' ')pan=false});
+ /* edge / pieces */
+ const edge=v=>{v=Math.max(-20,Math.min(20,Math.round(+v||0)));const R=recEnsure();if(!R)return;R.edge=v;edgeUI(v);clearTimeout(edge.t);edge.t=setTimeout(()=>{if(cutRec(R.L)===R)recBuild(R)},60)};
+ $('s_cedge').oninput=e=>edge(e.target.value);$('n_cedge').onchange=e=>edge(e.target.value);$('s_cedge').ondblclick=()=>edge(0);
+ $('cutFrag').onchange=e=>{const R=cutRec(cutTgt());if(R){R.frag=e.target.checked;recBuild(R)}}}
 
 /* ---------- start ---------- */
 drawAlgos();cutUI();sync();renderPresets();loadSample();dirty();
